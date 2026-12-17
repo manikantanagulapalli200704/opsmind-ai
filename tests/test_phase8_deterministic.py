@@ -59,7 +59,7 @@ def _reset_caches() -> None:
 
 
 def _install_mocks(mode: str = "ok"):
-    state = {"retain_calls": 0}
+    state = {"retain_calls": 0, "recall_calls": 0}
 
     payload_json = json.dumps(
         {
@@ -112,6 +112,7 @@ def _install_mocks(mode: str = "ok"):
     )
 
     def fake_recall(payload):
+        state["recall_calls"] += 1
         if mode == "hindsight_down":
             raise HindsightServiceError("connection_failed", "Mock Hindsight outage", status_code=502)
         return MemoryRecallResult(bank_id=payload.bank_id or "mock-bank", query=payload.query, count=0, results=[])
@@ -404,9 +405,20 @@ def test_4_rate_limits_and_graceful_failures() -> None:
     print("4. Testing /analyze rate limits and graceful failure modes (missing/invalid/rate-limit/timeout)...")
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = str(Path(tmpdir) / "p8_fail.db")
-        old_env = {k: os.environ.get(k) for k in ("SQLITE_DB_PATH", "RATE_LIMIT_REQUESTS_PER_MINUTE", "RATE_LIMIT_ANALYZE_PER_MINUTE")}
+        old_env = {
+            k: os.environ.get(k)
+            for k in (
+                "SQLITE_DB_PATH",
+                "HINDSIGHT_BASE_URL",
+                "HINDSIGHT_API_KEY",
+                "RATE_LIMIT_REQUESTS_PER_MINUTE",
+                "RATE_LIMIT_ANALYZE_PER_MINUTE",
+            )
+        }
         try:
             os.environ["SQLITE_DB_PATH"] = db_path
+            os.environ["HINDSIGHT_BASE_URL"] = "http://localhost:8888"
+            os.environ["HINDSIGHT_API_KEY"] = ""
             os.environ["RATE_LIMIT_REQUESTS_PER_MINUTE"] = "100"
             os.environ["RATE_LIMIT_ANALYZE_PER_MINUTE"] = "2"
             _reset_caches()
@@ -421,12 +433,13 @@ def test_4_rate_limits_and_graceful_failures() -> None:
                     ("hindsight_down", "completed"),
                 ):
                     app.state.rate_limiter._buckets.clear()
-                    _install_mocks(mode)
+                    mock_state = _install_mocks(mode)
                     resp = client.post("/api/incidents/INC-2026-0412/analyze?use_memory=true")
                     assert resp.status_code == 200
                     body = resp.json()
                     assert body["groq_llm"]["status"] == expected_status, f"mode={mode}: {body['groq_llm']}"
                     if mode == "hindsight_down":
+                        assert mock_state["recall_calls"] == 1
                         assert body["hindsight_memory"]["status"] == "connection_failed"
                     assert len(body["observed_evidence"]) >= 1
 
