@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local SQLite Persistence & Journal/WAL/SHM Files
+/data/
+/data/*.db
+/data/*.db-*
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Logs, Temporary Test Artifacts, Backups & Contract Bundles
+/logs/
+*.log
+*.tmp
+*.bak
+/exports/
+/backups/
+/frontend-main/
+/New folder/
+*.zip
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

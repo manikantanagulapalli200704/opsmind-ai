@@ -1,0 +1,3499 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OpsMind AI",
+    "description": "OpsMind AI \u2014 The AI Incident Response Engineer That Never Forgets.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Login",
+        "description": "Authenticate a viewer, SRE, or admin user and issue a signed Bearer token.",
+        "operationId": "login_api_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Whoami",
+        "description": "Verify current Bearer token and return authenticated identity and role.",
+        "operationId": "whoami_api_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserIdentityResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Backend and integration health check",
+        "description": "Return service liveness and non-sensitive integration readiness.",
+        "operationId": "health_check_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "List incidents and summary metrics",
+        "description": "List incidents with optional filtering by status, lifecycle stage, severity, or search text.",
+        "operationId": "list_incidents_api_incidents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IncidentStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "lifecycle_stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LifecycleStage"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lifecycle Stage"
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Severity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Submit a new incident",
+        "description": "Create and persist a new incident record from the submission interface.",
+        "operationId": "create_incident_api_incidents_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incident"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/{incident_id}": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Get incident details",
+        "description": "Retrieve a single incident by ID.",
+        "operationId": "get_incident_api_incidents__incident_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incident"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/{incident_id}/lifecycle": {
+      "patch": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Update incident lifecycle stage",
+        "description": "Transition incident lifecycle stage with verification safety checks.",
+        "operationId": "update_incident_lifecycle_api_incidents__incident_id__lifecycle_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LifecycleUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incident"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/{incident_id}/analyze": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Run diagnostic intake, memory recall, and Groq LLM analysis for an incident",
+        "description": "Run deterministic intake, optional Hindsight recall, and structured Groq LLM analysis.",
+        "operationId": "analyze_incident_api_incidents__incident_id__analyze_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "use_memory",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Whether to query Hindsight memory",
+              "default": true,
+              "title": "Use Memory"
+            },
+            "description": "Whether to query Hindsight memory"
+          },
+          {
+            "name": "bank_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional Hindsight bank ID override",
+              "title": "Bank Id"
+            },
+            "description": "Optional Hindsight bank ID override"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentAnalysisResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/{incident_id}/investigations": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "List persisted AI investigation snapshots for an incident",
+        "description": "Return preserved AI investigation analyses separately from engineer corrections.",
+        "operationId": "list_investigations_api_incidents__incident_id__investigations_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationHistoryListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/{incident_id}/feedback": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Submit engineer feedback and retain verified successful resolutions in Hindsight",
+        "description": "Persist engineer verification feedback and idempotently retain verified fixes in Hindsight.",
+        "operationId": "submit_feedback_api_incidents__incident_id__feedback_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineerFeedbackCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineerFeedbackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "List engineer feedback records for an incident",
+        "description": "Return all engineer feedback submissions and retention statuses for an incident.",
+        "operationId": "list_feedback_api_incidents__incident_id__feedback_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineerFeedbackListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/{incident_id}/feedback/{feedback_id}/retry-retention": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Retry failed Hindsight memory retention for a verified feedback record",
+        "description": "Safely retry Hindsight retention without duplicating feedback records.",
+        "operationId": "retry_feedback_retention_api_incidents__incident_id__feedback__feedback_id__retry_retention_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Feedback Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineerFeedbackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memory/status": {
+      "get": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Get live Hindsight persistent memory status and connectivity state",
+        "description": "Distinguish missing configuration, connection failure, and verified connectivity.",
+        "operationId": "get_memory_status_api_memory_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryStatusResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/memory/retain": {
+      "post": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Retain a verified incident resolution in Hindsight memory",
+        "description": "Persist an engineer-verified root cause and resolution into the configured Hindsight bank.",
+        "operationId": "retain_memory_api_memory_retain_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryRetainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryRetainResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/memory/recall": {
+      "post": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Recall similar past incidents from Hindsight memory",
+        "description": "Query Hindsight memory using semantic, lexical, graph, and temporal retrieval.",
+        "operationId": "recall_memory_api_memory_recall_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryRecallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryRecallResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/memory/reflect": {
+      "post": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Reflect across retained Hindsight incident memories",
+        "description": "Reason across accumulated incident memories to synthesize recurring patterns.",
+        "operationId": "reflect_memory_api_memory_reflect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryReflectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryReflectResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/analytics": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Get Analytics",
+        "description": "Return real operational, memory utilization, latency, and token metrics from SQLite.",
+        "operationId": "get_analytics_api_analytics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/runbooks": {
+      "get": {
+        "tags": [
+          "Runbooks"
+        ],
+        "summary": "List Runbooks",
+        "description": "List advisory runbooks created from engineer-verified incident resolutions.",
+        "operationId": "list_runbooks_api_runbooks_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Service"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Runbooks"
+        ],
+        "summary": "Create Runbook",
+        "description": "Create an advisory runbook strictly from an engineer-verified incident resolution.",
+        "operationId": "create_runbook_api_runbooks_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunbookCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runbooks/{runbook_id}": {
+      "get": {
+        "tags": [
+          "Runbooks"
+        ],
+        "summary": "Get Runbook",
+        "description": "Retrieve a single advisory runbook by ID.",
+        "operationId": "get_runbook_api_runbooks__runbook_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runbook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Runbook Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AnalysisTelemetry": {
+        "properties": {
+          "analysis_latency_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Analysis Latency Ms"
+          },
+          "hindsight_recall_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hindsight Recall Latency Ms"
+          },
+          "groq_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groq Latency Ms"
+          },
+          "retrieved_memory_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Retrieved Memory Count",
+            "default": 0
+          },
+          "validated_memory_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Validated Memory Count",
+            "default": 0
+          },
+          "rejected_memory_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Rejected Memory Count",
+            "default": 0
+          },
+          "prompt_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Tokens"
+          },
+          "completion_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Tokens"
+          },
+          "total_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Tokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "analysis_latency_ms"
+        ],
+        "title": "AnalysisTelemetry"
+      },
+      "AnalyticsLatencyMetrics": {
+        "properties": {
+          "avg_analysis_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Analysis Latency Ms"
+          },
+          "avg_cold_start_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Cold Start Latency Ms"
+          },
+          "avg_memory_enabled_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Memory Enabled Latency Ms"
+          },
+          "min_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Latency Ms"
+          },
+          "max_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Latency Ms"
+          }
+        },
+        "type": "object",
+        "title": "AnalyticsLatencyMetrics"
+      },
+      "AnalyticsMemoryUtilization": {
+        "properties": {
+          "total_investigations": {
+            "type": "integer",
+            "title": "Total Investigations",
+            "default": 0
+          },
+          "memory_enabled_investigations": {
+            "type": "integer",
+            "title": "Memory Enabled Investigations",
+            "default": 0
+          },
+          "cold_start_investigations": {
+            "type": "integer",
+            "title": "Cold Start Investigations",
+            "default": 0
+          },
+          "memory_enabled_rate": {
+            "type": "number",
+            "title": "Memory Enabled Rate",
+            "default": 0.0
+          },
+          "avg_memories_retrieved": {
+            "type": "number",
+            "title": "Avg Memories Retrieved",
+            "default": 0.0
+          },
+          "investigations_with_memory_hits": {
+            "type": "integer",
+            "title": "Investigations With Memory Hits",
+            "default": 0
+          },
+          "memory_hit_rate": {
+            "type": "number",
+            "title": "Memory Hit Rate",
+            "default": 0.0
+          },
+          "successful_memory_retentions": {
+            "type": "integer",
+            "title": "Successful Memory Retentions",
+            "default": 0
+          },
+          "failed_memory_retentions": {
+            "type": "integer",
+            "title": "Failed Memory Retentions",
+            "default": 0
+          },
+          "pending_memory_retentions": {
+            "type": "integer",
+            "title": "Pending Memory Retentions",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "AnalyticsMemoryUtilization"
+      },
+      "AnalyticsResponse": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "total_incidents": {
+            "type": "integer",
+            "title": "Total Incidents",
+            "default": 0
+          },
+          "verified_resolutions": {
+            "type": "integer",
+            "title": "Verified Resolutions",
+            "default": 0
+          },
+          "total_feedback_submissions": {
+            "type": "integer",
+            "title": "Total Feedback Submissions",
+            "default": 0
+          },
+          "total_runbooks": {
+            "type": "integer",
+            "title": "Total Runbooks",
+            "default": 0
+          },
+          "severity_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Severity Distribution"
+          },
+          "lifecycle_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Lifecycle Distribution"
+          },
+          "status_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Status Distribution"
+          },
+          "category_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Category Distribution"
+          },
+          "latency_metrics": {
+            "$ref": "#/components/schemas/AnalyticsLatencyMetrics"
+          },
+          "memory_utilization": {
+            "$ref": "#/components/schemas/AnalyticsMemoryUtilization"
+          },
+          "token_usage": {
+            "$ref": "#/components/schemas/AnalyticsTokenUsage"
+          },
+          "top_services": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsServiceBreakdown"
+            },
+            "type": "array",
+            "title": "Top Services"
+          },
+          "trends": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsTrendPoint"
+            },
+            "type": "array",
+            "title": "Trends"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at"
+        ],
+        "title": "AnalyticsResponse"
+      },
+      "AnalyticsServiceBreakdown": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "incident_count": {
+            "type": "integer",
+            "title": "Incident Count",
+            "default": 0
+          },
+          "verified_count": {
+            "type": "integer",
+            "title": "Verified Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "service"
+        ],
+        "title": "AnalyticsServiceBreakdown"
+      },
+      "AnalyticsTokenUsage": {
+        "properties": {
+          "total_prompt_tokens": {
+            "type": "integer",
+            "title": "Total Prompt Tokens",
+            "default": 0
+          },
+          "total_completion_tokens": {
+            "type": "integer",
+            "title": "Total Completion Tokens",
+            "default": 0
+          },
+          "total_tokens": {
+            "type": "integer",
+            "title": "Total Tokens",
+            "default": 0
+          },
+          "avg_tokens_per_analysis": {
+            "type": "number",
+            "title": "Avg Tokens Per Analysis",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "title": "AnalyticsTokenUsage"
+      },
+      "AnalyticsTrendPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "incidents_created": {
+            "type": "integer",
+            "title": "Incidents Created",
+            "default": 0
+          },
+          "investigations_run": {
+            "type": "integer",
+            "title": "Investigations Run",
+            "default": 0
+          },
+          "verified_feedback_count": {
+            "type": "integer",
+            "title": "Verified Feedback Count",
+            "default": 0
+          },
+          "retained_learning_count": {
+            "type": "integer",
+            "title": "Retained Learning Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "date"
+        ],
+        "title": "AnalyticsTrendPoint"
+      },
+      "AuthTokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "title": "Expires In Seconds"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "viewer",
+              "sre",
+              "admin"
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_in_seconds",
+          "username",
+          "role"
+        ],
+        "title": "AuthTokenResponse"
+      },
+      "EngineerFeedbackCreate": {
+        "properties": {
+          "hypothesis_decision": {
+            "$ref": "#/components/schemas/HypothesisDecision"
+          },
+          "engineer_verified_root_cause": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Engineer Verified Root Cause"
+          },
+          "actual_remediation": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Actual Remediation"
+          },
+          "resolution_outcome": {
+            "$ref": "#/components/schemas/ResolutionOutcome"
+          },
+          "is_verified": {
+            "type": "boolean",
+            "title": "Is Verified",
+            "description": "Explicit engineer confirmation. Only verified, successful resolutions are retained in Hindsight.",
+            "default": false
+          },
+          "supporting_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Supporting Evidence"
+          },
+          "engineer_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engineer Notes"
+          },
+          "verified_by": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Verified By",
+            "default": "oncall-sre"
+          },
+          "verification_timestamp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Timestamp"
+          },
+          "retain_to_hindsight": {
+            "type": "boolean",
+            "title": "Retain To Hindsight",
+            "default": true
+          },
+          "bank_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hypothesis_decision",
+          "engineer_verified_root_cause",
+          "actual_remediation",
+          "resolution_outcome"
+        ],
+        "title": "EngineerFeedbackCreate"
+      },
+      "EngineerFeedbackListResponse": {
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EngineerFeedbackRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "count",
+          "items"
+        ],
+        "title": "EngineerFeedbackListResponse"
+      },
+      "EngineerFeedbackRecord": {
+        "properties": {
+          "feedback_id": {
+            "type": "string",
+            "title": "Feedback Id"
+          },
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id"
+          },
+          "hypothesis_decision": {
+            "$ref": "#/components/schemas/HypothesisDecision"
+          },
+          "original_ai_hypothesis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Ai Hypothesis"
+          },
+          "engineer_verified_root_cause": {
+            "type": "string",
+            "title": "Engineer Verified Root Cause"
+          },
+          "actual_remediation": {
+            "type": "string",
+            "title": "Actual Remediation"
+          },
+          "resolution_outcome": {
+            "$ref": "#/components/schemas/ResolutionOutcome"
+          },
+          "is_verified": {
+            "type": "boolean",
+            "title": "Is Verified"
+          },
+          "supporting_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supporting Evidence"
+          },
+          "engineer_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engineer Notes"
+          },
+          "verified_by": {
+            "type": "string",
+            "title": "Verified By"
+          },
+          "verification_timestamp": {
+            "type": "string",
+            "title": "Verification Timestamp"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "title": "Idempotency Key"
+          },
+          "hindsight_retention": {
+            "$ref": "#/components/schemas/HindsightRetentionStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feedback_id",
+          "incident_id",
+          "hypothesis_decision",
+          "engineer_verified_root_cause",
+          "actual_remediation",
+          "resolution_outcome",
+          "is_verified",
+          "verified_by",
+          "verification_timestamp",
+          "created_at",
+          "idempotency_key",
+          "hindsight_retention"
+        ],
+        "title": "EngineerFeedbackRecord"
+      },
+      "EngineerFeedbackResponse": {
+        "properties": {
+          "feedback": {
+            "$ref": "#/components/schemas/EngineerFeedbackRecord"
+          },
+          "incident": {
+            "$ref": "#/components/schemas/Incident"
+          },
+          "feedback_saved": {
+            "type": "boolean",
+            "title": "Feedback Saved",
+            "default": true
+          },
+          "learning_applied": {
+            "type": "boolean",
+            "title": "Learning Applied"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feedback",
+          "incident",
+          "learning_applied"
+        ],
+        "title": "EngineerFeedbackResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "app_name": {
+            "type": "string",
+            "title": "App Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          },
+          "integrations": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/IntegrationStatus"
+            },
+            "type": "object",
+            "title": "Integrations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "app_name",
+          "version",
+          "environment",
+          "timestamp",
+          "integrations"
+        ],
+        "title": "HealthResponse"
+      },
+      "HindsightRetentionStatus": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "retained",
+              "already_retained_idempotent",
+              "not_eligible",
+              "failed_retryable"
+            ],
+            "title": "Status"
+          },
+          "retained": {
+            "type": "boolean",
+            "title": "Retained"
+          },
+          "deduplicated": {
+            "type": "boolean",
+            "title": "Deduplicated",
+            "default": false
+          },
+          "retryable": {
+            "type": "boolean",
+            "title": "Retryable",
+            "default": false
+          },
+          "bank_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Id"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "items_count": {
+            "type": "integer",
+            "title": "Items Count",
+            "default": 0
+          },
+          "error_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "retained"
+        ],
+        "title": "HindsightRetentionStatus"
+      },
+      "HistoricalMemoryReference": {
+        "properties": {
+          "memory_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Id"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "relevance_reason": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Relevance Reason"
+          },
+          "relevance_status": {
+            "type": "string",
+            "enum": [
+              "relevant",
+              "unrelated",
+              "conflicting",
+              "none"
+            ],
+            "title": "Relevance Status",
+            "default": "relevant"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "hindsight_memory",
+              "none"
+            ],
+            "title": "Source Type",
+            "default": "hindsight_memory"
+          },
+          "evidence_type": {
+            "type": "string",
+            "enum": [
+              "historical_evidence",
+              "none"
+            ],
+            "title": "Evidence Type",
+            "default": "historical_evidence"
+          },
+          "validated_against_recall": {
+            "type": "boolean",
+            "title": "Validated Against Recall",
+            "default": false
+          },
+          "untrusted_data": {
+            "type": "boolean",
+            "title": "Untrusted Data",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "relevance_reason"
+        ],
+        "title": "HistoricalMemoryReference"
+      },
+      "HypothesisDecision": {
+        "type": "string",
+        "enum": [
+          "accepted",
+          "corrected",
+          "rejected"
+        ],
+        "title": "HypothesisDecision"
+      },
+      "Incident": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IncidentStatus"
+          },
+          "lifecycle_stage": {
+            "$ref": "#/components/schemas/LifecycleStage",
+            "default": "submitted"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "reporter": {
+            "type": "string",
+            "title": "Reporter"
+          },
+          "blast_radius": {
+            "type": "string",
+            "title": "Blast Radius"
+          },
+          "symptoms": {
+            "type": "string",
+            "title": "Symptoms"
+          },
+          "logs": {
+            "type": "string",
+            "title": "Logs"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MetricsSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "root_cause_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root Cause Summary"
+          },
+          "resolution_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Notes"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "synthetic"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "service",
+          "environment",
+          "severity",
+          "status",
+          "created_at",
+          "updated_at",
+          "reporter",
+          "blast_radius",
+          "symptoms",
+          "logs"
+        ],
+        "title": "Incident"
+      },
+      "IncidentAnalysisResponse": {
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id"
+          },
+          "analyzed_at": {
+            "type": "string",
+            "title": "Analyzed At"
+          },
+          "intake_summary": {
+            "type": "string",
+            "title": "Intake Summary"
+          },
+          "log_line_count": {
+            "type": "integer",
+            "title": "Log Line Count"
+          },
+          "detected_signals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Detected Signals"
+          },
+          "failure_domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Failure Domains"
+          },
+          "observed_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ObservedEvidenceItem"
+            },
+            "type": "array",
+            "title": "Observed Evidence"
+          },
+          "missing_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Evidence"
+          },
+          "analysis_telemetry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisTelemetry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "groq_llm": {
+            "$ref": "#/components/schemas/PendingModuleResult"
+          },
+          "hindsight_memory": {
+            "$ref": "#/components/schemas/PendingModuleResult"
+          },
+          "structured_analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StructuredIncidentAnalysis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "analyzed_at",
+          "intake_summary",
+          "log_line_count",
+          "detected_signals",
+          "groq_llm",
+          "hindsight_memory"
+        ],
+        "title": "IncidentAnalysisResponse"
+      },
+      "IncidentCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 5,
+            "title": "Title"
+          },
+          "service": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Service"
+          },
+          "environment": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 2,
+            "title": "Environment",
+            "default": "production"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity",
+            "default": "SEV-2"
+          },
+          "symptoms": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Symptoms"
+          },
+          "logs": {
+            "type": "string",
+            "maxLength": 12000,
+            "title": "Logs",
+            "default": ""
+          },
+          "reporter": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Reporter",
+            "default": "oncall-sre"
+          },
+          "blast_radius": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Blast Radius",
+            "default": "Pending impact assessment"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Tags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "service",
+          "symptoms"
+        ],
+        "title": "IncidentCreate"
+      },
+      "IncidentListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Incident"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/IncidentStats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "stats"
+        ],
+        "title": "IncidentListResponse"
+      },
+      "IncidentStats": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "active": {
+            "type": "integer",
+            "title": "Active"
+          },
+          "sev1_active": {
+            "type": "integer",
+            "title": "Sev1 Active"
+          },
+          "resolved": {
+            "type": "integer",
+            "title": "Resolved"
+          },
+          "avg_resolution_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Resolution Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "active",
+          "sev1_active",
+          "resolved"
+        ],
+        "title": "IncidentStats"
+      },
+      "IncidentStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "investigating",
+          "mitigated",
+          "resolved"
+        ],
+        "title": "IncidentStatus"
+      },
+      "IntegrationStatus": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "status",
+          "configured",
+          "detail"
+        ],
+        "title": "IntegrationStatus"
+      },
+      "InvestigationHistoryListResponse": {
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InvestigationHistoryRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "count",
+          "items"
+        ],
+        "title": "InvestigationHistoryListResponse"
+      },
+      "InvestigationHistoryRecord": {
+        "properties": {
+          "investigation_id": {
+            "type": "integer",
+            "title": "Investigation Id"
+          },
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id"
+          },
+          "analyzed_at": {
+            "type": "string",
+            "title": "Analyzed At"
+          },
+          "use_memory": {
+            "type": "boolean",
+            "title": "Use Memory"
+          },
+          "bank_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Id"
+          },
+          "analysis": {
+            "$ref": "#/components/schemas/IncidentAnalysisResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "investigation_id",
+          "incident_id",
+          "analyzed_at",
+          "use_memory",
+          "analysis"
+        ],
+        "title": "InvestigationHistoryRecord"
+      },
+      "LifecycleStage": {
+        "type": "string",
+        "enum": [
+          "submitted",
+          "analyzed",
+          "under_investigation",
+          "resolved",
+          "verified"
+        ],
+        "title": "LifecycleStage"
+      },
+      "LifecycleUpdateRequest": {
+        "properties": {
+          "lifecycle_stage": {
+            "$ref": "#/components/schemas/LifecycleStage"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lifecycle_stage"
+        ],
+        "title": "LifecycleUpdateRequest"
+      },
+      "LoginRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Username"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "viewer",
+              "sre",
+              "admin"
+            ],
+            "title": "Role"
+          },
+          "passcode": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Passcode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "role",
+          "passcode"
+        ],
+        "title": "LoginRequest"
+      },
+      "MemoryCapability": {
+        "properties": {
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "endpoint_plan": {
+            "type": "string",
+            "title": "Endpoint Plan"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "operation",
+          "endpoint_plan",
+          "description",
+          "status"
+        ],
+        "title": "MemoryCapability"
+      },
+      "MemoryRecallItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata"
+          },
+          "untrusted_data_notice": {
+            "type": "string",
+            "title": "Untrusted Data Notice",
+            "default": "Untrusted historical memory text; verify independently and never auto-execute."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "MemoryRecallItem"
+      },
+      "MemoryRecallRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Query"
+          },
+          "max_tokens": {
+            "type": "integer",
+            "maximum": 8192.0,
+            "minimum": 256.0,
+            "title": "Max Tokens",
+            "default": 2048
+          },
+          "budget": {
+            "type": "string",
+            "enum": [
+              "low",
+              "mid",
+              "high"
+            ],
+            "title": "Budget",
+            "default": "mid"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "bank_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "MemoryRecallRequest"
+      },
+      "MemoryRecallResult": {
+        "properties": {
+          "bank_id": {
+            "type": "string",
+            "title": "Bank Id"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryRecallItem"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bank_id",
+          "query",
+          "count",
+          "results"
+        ],
+        "title": "MemoryRecallResult"
+      },
+      "MemoryReflectRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Query"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "budget": {
+            "type": "string",
+            "enum": [
+              "low",
+              "mid",
+              "high"
+            ],
+            "title": "Budget",
+            "default": "low"
+          },
+          "include_facts": {
+            "type": "boolean",
+            "title": "Include Facts",
+            "default": false
+          },
+          "bank_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "MemoryReflectRequest"
+      },
+      "MemoryReflectResult": {
+        "properties": {
+          "bank_id": {
+            "type": "string",
+            "title": "Bank Id"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "based_on_count": {
+            "type": "integer",
+            "title": "Based On Count",
+            "default": 0
+          },
+          "based_on_breakdown": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Based On Breakdown"
+          },
+          "untrusted_data_notice": {
+            "type": "string",
+            "title": "Untrusted Data Notice",
+            "default": "Synthesized reflection over untrusted incident records; human approval required before action."
+          }
+        },
+        "type": "object",
+        "required": [
+          "bank_id",
+          "query",
+          "text"
+        ],
+        "title": "MemoryReflectResult"
+      },
+      "MemoryRetainRequest": {
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 3,
+            "title": "Incident Id"
+          },
+          "service": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Service"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity",
+            "default": "SEV-2"
+          },
+          "verified_root_cause": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Verified Root Cause"
+          },
+          "verified_resolution": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Verified Resolution"
+          },
+          "symptoms": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symptoms"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Tags"
+          },
+          "bank_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Id"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "service",
+          "verified_root_cause",
+          "verified_resolution"
+        ],
+        "title": "MemoryRetainRequest"
+      },
+      "MemoryRetainResult": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "bank_id": {
+            "type": "string",
+            "title": "Bank Id"
+          },
+          "items_count": {
+            "type": "integer",
+            "title": "Items Count"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "bank_id",
+          "items_count"
+        ],
+        "title": "MemoryRetainResult"
+      },
+      "MemoryStatusResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "connectivity_state": {
+            "type": "string",
+            "enum": [
+              "missing_configuration",
+              "connection_failed",
+              "connected"
+            ],
+            "title": "Connectivity State"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "bank_id": {
+            "type": "string",
+            "title": "Bank Id"
+          },
+          "api_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Version"
+          },
+          "error_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Detail"
+          },
+          "notice": {
+            "type": "string",
+            "title": "Notice"
+          },
+          "records_count": {
+            "type": "integer",
+            "title": "Records Count",
+            "default": 0
+          },
+          "capabilities": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryCapability"
+            },
+            "type": "array",
+            "title": "Capabilities"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "status",
+          "connectivity_state",
+          "configured",
+          "bank_id",
+          "notice",
+          "capabilities"
+        ],
+        "title": "MemoryStatusResponse"
+      },
+      "MetricsSnapshot": {
+        "properties": {
+          "error_rate_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Rate Pct"
+          },
+          "latency_p99_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P99 Ms"
+          },
+          "cpu_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Pct"
+          },
+          "memory_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Pct"
+          }
+        },
+        "type": "object",
+        "title": "MetricsSnapshot"
+      },
+      "ObservedEvidenceItem": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "log",
+              "metric",
+              "symptom",
+              "metadata"
+            ],
+            "title": "Source"
+          },
+          "fact": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Fact"
+          },
+          "evidence_type": {
+            "type": "string",
+            "const": "observed_fact",
+            "title": "Evidence Type",
+            "default": "observed_fact"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "fact"
+        ],
+        "title": "ObservedEvidenceItem"
+      },
+      "PendingModuleResult": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "status",
+          "configured",
+          "message"
+        ],
+        "title": "PendingModuleResult"
+      },
+      "ResolutionOutcome": {
+        "type": "string",
+        "enum": [
+          "successful",
+          "partially_successful",
+          "failed",
+          "inconclusive"
+        ],
+        "title": "ResolutionOutcome"
+      },
+      "RootCauseHypothesis": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Rank",
+            "default": 1
+          },
+          "hypothesis": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Hypothesis"
+          },
+          "confidence_pct": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Confidence Pct"
+          },
+          "uncertainty_notes": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Uncertainty Notes"
+          },
+          "supporting_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supporting Evidence"
+          },
+          "verification_status": {
+            "type": "string",
+            "const": "ai_hypothesis_unverified",
+            "title": "Verification Status",
+            "default": "ai_hypothesis_unverified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hypothesis",
+          "confidence_pct",
+          "uncertainty_notes"
+        ],
+        "title": "RootCauseHypothesis"
+      },
+      "RunbookCreate": {
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 3,
+            "title": "Incident Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 180,
+                "minLength": 4
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "diagnostic_steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diagnostic Steps"
+          },
+          "remediation_steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Remediation Steps"
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Risks"
+          },
+          "rollback_instructions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rollback Instructions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id"
+        ],
+        "title": "RunbookCreate"
+      },
+      "RunbookListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "RunbookListResponse"
+      },
+      "RunbookRecord": {
+        "properties": {
+          "runbook_id": {
+            "type": "string",
+            "title": "Runbook Id"
+          },
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id"
+          },
+          "feedback_id": {
+            "type": "string",
+            "title": "Feedback Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "verified_root_cause": {
+            "type": "string",
+            "title": "Verified Root Cause"
+          },
+          "diagnostic_steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diagnostic Steps"
+          },
+          "remediation_steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Remediation Steps"
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Risks"
+          },
+          "rollback_instructions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rollback Instructions"
+          },
+          "advisory_only": {
+            "type": "boolean",
+            "title": "Advisory Only",
+            "default": true
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "verified_at": {
+            "type": "string",
+            "title": "Verified At"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "hindsight_document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hindsight Document Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runbook_id",
+          "incident_id",
+          "feedback_id",
+          "title",
+          "service",
+          "category",
+          "severity",
+          "verified_root_cause",
+          "created_by",
+          "verified_at",
+          "created_at"
+        ],
+        "title": "RunbookRecord"
+      },
+      "Severity": {
+        "type": "string",
+        "enum": [
+          "SEV-1",
+          "SEV-2",
+          "SEV-3"
+        ],
+        "title": "Severity"
+      },
+      "SeverityImpactAssessment": {
+        "properties": {
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "blast_radius": {
+            "type": "string",
+            "title": "Blast Radius"
+          },
+          "potential_impact": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Potential Impact"
+          },
+          "failure_domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Failure Domains"
+          }
+        },
+        "type": "object",
+        "required": [
+          "severity",
+          "blast_radius",
+          "potential_impact"
+        ],
+        "title": "SeverityImpactAssessment"
+      },
+      "StructuredIncidentAnalysis": {
+        "properties": {
+          "model_used": {
+            "type": "string",
+            "title": "Model Used"
+          },
+          "memory_enabled": {
+            "type": "boolean",
+            "title": "Memory Enabled"
+          },
+          "memory_bank_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Bank Id"
+          },
+          "incident_summary": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Incident Summary"
+          },
+          "severity_and_impact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeverityImpactAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observed_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ObservedEvidenceItem"
+            },
+            "type": "array",
+            "title": "Observed Evidence"
+          },
+          "root_cause_hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/RootCauseHypothesis"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Root Cause Hypotheses"
+          },
+          "supporting_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supporting Evidence"
+          },
+          "recommended_diagnostic_steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Recommended Diagnostic Steps"
+          },
+          "recommended_remediation": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Recommended Remediation"
+          },
+          "remediation_risks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Remediation Risks"
+          },
+          "rollback_considerations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rollback Considerations"
+          },
+          "missing_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Evidence"
+          },
+          "historical_memory_references": {
+            "items": {
+              "$ref": "#/components/schemas/HistoricalMemoryReference"
+            },
+            "type": "array",
+            "title": "Historical Memory References"
+          },
+          "telemetry_metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisTelemetry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "engineer_verified_root_cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engineer Verified Root Cause"
+          },
+          "verification_disclaimer": {
+            "type": "string",
+            "title": "Verification Disclaimer",
+            "default": "AI-generated hypotheses and suggested remediations are unverified. An SRE must verify evidence before running any remediation."
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_used",
+          "memory_enabled",
+          "incident_summary",
+          "root_cause_hypotheses",
+          "recommended_diagnostic_steps",
+          "recommended_remediation"
+        ],
+        "title": "StructuredIncidentAnalysis"
+      },
+      "UserIdentityResponse": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "viewer",
+              "sre",
+              "admin"
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "authenticated",
+          "username",
+          "role"
+        ],
+        "title": "UserIdentityResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

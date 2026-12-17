@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="opsmind-api-base" content="" />
+  <title>OpsMind AI — Incident Response Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M12 2L20 6.5V17.5L12 22L4 17.5V6.5L12 2Z"
+              stroke="currentColor"
+              stroke-width="1.8"
+            />
+            <circle cx="12" cy="12" r="3.2" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">OpsMind AI</span>
+          <span class="brand-tagline">Never Forgets</span>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-section="overview" type="button">
+          <span class="nav-icon" aria-hidden="true">◈</span>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-section="analyzer" type="button">
+          <span class="nav-icon" aria-hidden="true">⌖</span>
+          <span>Incident Analyzer</span>
+        </button>
+        <button class="nav-item" data-section="history" type="button">
+          <span class="nav-icon" aria-hidden="true">☰</span>
+          <span>Investigation History</span>
+        </button>
+        <button class="nav-item" data-section="memory" type="button">
+          <span class="nav-icon" aria-hidden="true">⬡</span>
+          <span>Memory Explorer</span>
+          <span id="sidebar-memory-nav-pill" class="nav-pill">Checking</span>
+        </button>
+        <button class="nav-item" data-section="analytics" type="button">
+          <span class="nav-icon" aria-hidden="true">◔</span>
+          <span>Analytics</span>
+          <span class="nav-pill badge-ok">Live</span>
+        </button>
+        <button class="nav-item" data-section="runbooks" type="button">
+          <span class="nav-icon" aria-hidden="true">▤</span>
+          <span>Runbooks</span>
+          <span class="nav-pill">Advisory</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-status-card">
+          <div class="status-row">
+            <span class="status-label">Session</span>
+            <span id="sidebar-auth-badge" class="badge badge-tag">Guest (Read)</span>
+          </div>
+          <div class="auth-sidebar-actions">
+            <button id="auth-open-btn" class="btn btn-secondary btn-xs" type="button">Sign In</button>
+            <button id="auth-logout-btn" class="btn btn-ghost btn-xs" type="button" hidden>Sign Out</button>
+          </div>
+          <div class="divider"></div>
+          <div class="status-row">
+            <span class="status-label">Groq LLM</span>
+            <span id="sidebar-groq-badge" class="badge badge-pending">Checking</span>
+          </div>
+          <div class="status-row">
+            <span class="status-label">Hindsight Memory</span>
+            <span id="sidebar-hindsight-badge" class="badge badge-pending">Checking</span>
+          </div>
+          <div class="divider"></div>
+          <div class="api-config-box">
+            <label for="api-base-input" class="status-label">Backend Base URL</label>
+            <div class="api-config-row">
+              <input
+                id="api-base-input"
+                class="input input-xs mono"
+                type="url"
+                placeholder="Same-origin (/api)"
+              />
+              <button id="save-api-base-btn" class="btn btn-secondary btn-xs" type="button">Apply</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="icon-btn mobile-only" type="button" aria-label="Toggle navigation">
+            ☰
+          </button>
+          <div>
+            <h1 id="page-title" class="page-title">Operations Overview</h1>
+            <p id="page-subtitle" class="page-subtitle">
+              Real-time SRE incident command &amp; diagnostic triage console
+            </p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div id="health-pill" class="health-pill health-checking" title="Backend API status">
+            <span class="health-dot"></span>
+            <span id="health-text">Checking API...</span>
+          </div>
+          <button id="refresh-all-btn" class="btn btn-secondary btn-sm" type="button" title="Refresh data from backend">
+            ↻ Refresh
+          </button>
+          <button id="open-submit-btn" class="btn btn-primary" type="button">
+            + Report Incident
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Global API Error Banner (hidden unless API unreachable) -->
+        <div id="global-error-banner" class="alert-banner alert-error" hidden>
+          <div>
+            <strong>Backend Connection Issue:</strong>
+            <span id="global-error-text"></span>
+          </div>
+          <button id="retry-connection-btn" class="btn btn-secondary btn-xs" type="button">Retry</button>
+        </div>
+
+        <!-- SECTION 1: OVERVIEW -->
+        <section id="section-overview" class="view-section active">
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <span class="kpi-label">Active Incidents</span>
+              <strong id="kpi-active" class="kpi-value">—</strong>
+              <span class="kpi-meta">Open or investigating</span>
+            </article>
+            <article class="kpi-card kpi-alert">
+              <span class="kpi-label">Active SEV-1</span>
+              <strong id="kpi-sev1" class="kpi-value">—</strong>
+              <span class="kpi-meta">Critical customer impact</span>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label">Resolved Total</span>
+              <strong id="kpi-resolved" class="kpi-value">—</strong>
+              <span class="kpi-meta">Verified &amp; resolved records</span>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label">Avg Resolution (MTTR)</span>
+              <strong id="kpi-mttr" class="kpi-value">—</strong>
+              <span class="kpi-meta">Across resolved incidents</span>
+            </article>
+          </div>
+
+          <div class="overview-grid">
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Active &amp; Recent Incidents</h2>
+                  <p class="panel-subtitle">Click any incident to open it in the Incident Analyzer</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" data-nav-jump="history" type="button">
+                  View all →
+                </button>
+              </div>
+              <div id="overview-incident-list" class="incident-feed"></div>
+            </section>
+
+            <aside class="panel stack-panels">
+              <div>
+                <div class="panel-header">
+                  <div>
+                    <h2>Platform &amp; AI Readiness</h2>
+                    <p class="panel-subtitle">Live telemetry from <code>/api/health</code></p>
+                  </div>
+                </div>
+                <div id="integration-list" class="integration-list"></div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div>
+                <div class="panel-header">
+                  <div>
+                    <h2>Continuous Learning Pipeline</h2>
+                    <p class="panel-subtitle">Live architecture status</p>
+                  </div>
+                </div>
+                <ul id="overview-pipeline-steps" class="pipeline-steps"></ul>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- SECTION 2: INCIDENT ANALYZER -->
+        <section id="section-analyzer" class="view-section">
+          <div class="analyzer-toolbar panel">
+            <div class="analyzer-select-group">
+              <label for="analyzer-select" class="field-label">Select Incident</label>
+              <select id="analyzer-select" class="input"></select>
+            </div>
+            <div class="analyzer-toolbar-actions">
+              <button id="run-memory-analysis-btn" class="btn btn-primary" type="button">
+                Analyze (Memory-Enabled)
+              </button>
+              <button id="run-cold-analysis-btn" class="btn btn-secondary" type="button">
+                Analyze (Cold-Start)
+              </button>
+              <button id="run-compare-btn" class="btn btn-secondary" type="button">
+                Compare Modes
+              </button>
+              <button id="analyzer-new-btn" class="btn btn-ghost" type="button">
+                + New Incident
+              </button>
+            </div>
+          </div>
+
+          <div id="analyzer-error-banner" class="alert-banner alert-error" hidden>
+            <span id="analyzer-error-text"></span>
+          </div>
+
+          <div id="analyzer-body" class="analyzer-grid">
+            <!-- Left Column: Telemetry, Observed Facts, Logs, Feedback & Learning -->
+            <div class="analyzer-column">
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <div class="badge-row" id="analyzer-badges"></div>
+                    <h2 id="analyzer-title" class="mt-sm">Select an incident</h2>
+                    <p id="analyzer-meta" class="panel-subtitle"></p>
+                  </div>
+                </div>
+
+                <div class="detail-block">
+                  <h3>Observed Symptoms</h3>
+                  <p id="analyzer-symptoms" class="detail-text"></p>
+                </div>
+
+                <div class="detail-block">
+                  <h3>Blast Radius</h3>
+                  <p id="analyzer-blast" class="detail-text"></p>
+                </div>
+
+                <div id="analyzer-metrics-wrap" class="detail-block">
+                  <h3>Telemetry Snapshot</h3>
+                  <div id="analyzer-metrics" class="metrics-strip"></div>
+                </div>
+
+                <div class="detail-block">
+                  <h3>Raw Logs &amp; Stack Traces <span class="badge badge-tag">Untrusted Telemetry</span></h3>
+                  <pre id="analyzer-logs" class="log-viewer"></pre>
+                </div>
+
+                <div id="analyzer-observed-wrap" class="detail-block" hidden>
+                  <h3>Extracted Observed Facts <span class="badge badge-ok">Observed Fact</span></h3>
+                  <ul id="analyzer-observed-list" class="evidence-list"></ul>
+                </div>
+              </section>
+
+              <!-- Engineer Feedback & Verification Form -->
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Engineer Verification &amp; Feedback</h2>
+                    <p class="panel-subtitle">
+                      Submit verified findings to update incident lifecycle &amp; teach Hindsight memory
+                    </p>
+                  </div>
+                  <span id="feedback-incident-stage-badge" class="badge badge-tag">—</span>
+                </div>
+
+                <form id="feedback-form" class="stack-form">
+                  <div class="form-grid-2">
+                    <div class="form-field">
+                      <label for="fb-decision" class="field-label">AI Hypothesis Decision *</label>
+                      <select id="fb-decision" name="hypothesis_decision" class="input" required>
+                        <option value="accepted">Accepted (AI hypothesis accurate)</option>
+                        <option value="corrected" selected>Corrected (Modified root cause)</option>
+                        <option value="rejected">Rejected (AI hypothesis wrong)</option>
+                      </select>
+                    </div>
+                    <div class="form-field">
+                      <label for="fb-outcome" class="field-label">Resolution Outcome *</label>
+                      <select id="fb-outcome" name="resolution_outcome" class="input" required>
+                        <option value="successful">Successful</option>
+                        <option value="partially_successful">Partially Successful</option>
+                        <option value="failed">Failed</option>
+                        <option value="inconclusive">Inconclusive</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-field">
+                    <label for="fb-root-cause" class="field-label">Engineer-Verified Root Cause *</label>
+                    <textarea
+                      id="fb-root-cause"
+                      name="engineer_verified_root_cause"
+                      class="input textarea"
+                      rows="2"
+                      required
+                      minlength="5"
+                      placeholder="Enter the confirmed or investigated root cause..."
+                    ></textarea>
+                  </div>
+
+                  <div class="form-field">
+                    <label for="fb-remediation" class="field-label">Actual Remediation Performed *</label>
+                    <textarea
+                      id="fb-remediation"
+                      name="actual_remediation"
+                      class="input textarea"
+                      rows="2"
+                      required
+                      minlength="5"
+                      placeholder="Describe the exact mitigation/fix applied (never auto-executed by OpsMind AI)..."
+                    ></textarea>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="form-field">
+                      <label for="fb-evidence" class="field-label">Supporting Evidence (one per line)</label>
+                      <textarea
+                        id="fb-evidence"
+                        name="supporting_evidence"
+                        class="input textarea mono"
+                        rows="2"
+                        placeholder="e.g., Heap dump showed 1.9GiB PromoEngine map"
+                      ></textarea>
+                    </div>
+                    <div class="form-field">
+                      <label for="fb-notes" class="field-label">Engineer Notes</label>
+                      <textarea
+                        id="fb-notes"
+                        name="engineer_notes"
+                        class="input textarea"
+                        rows="2"
+                        placeholder="Post-mitigation observations or follow-ups..."
+                      ></textarea>
+                    </div>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="form-field">
+                      <label for="fb-verified-by" class="field-label">Verified By</label>
+                      <input id="fb-verified-by" name="verified_by" class="input" type="text" value="oncall-sre" />
+                    </div>
+                    <div class="form-field checkbox-wrap">
+                      <label class="checkbox-label">
+                        <input id="fb-is-verified" name="is_verified" type="checkbox" />
+                        <span>
+                          <strong>Explicitly Verified</strong>
+                          <small class="muted">Only verified + successful resolutions are retained in Hindsight</small>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div id="feedback-form-error" class="form-error" hidden></div>
+
+                  <div class="form-actions-row">
+                    <button id="submit-feedback-btn" class="btn btn-primary" type="submit">
+                      Submit Engineer Feedback
+                    </button>
+                  </div>
+                </form>
+
+                <div class="divider mt-md"></div>
+
+                <div class="detail-block">
+                  <h3>Continuous Learning &amp; Hindsight Retention Status</h3>
+                  <div id="analyzer-feedback-history" class="stack-list">
+                    <p class="muted">No engineer feedback submitted for this incident yet.</p>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- Right Column: Structured Investigation Report & Comparison -->
+            <aside class="analyzer-column">
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Structured Investigation Report</h2>
+                    <p id="analysis-mode-subtitle" class="panel-subtitle">
+                      Run Memory-Enabled or Cold-Start analysis
+                    </p>
+                  </div>
+                  <span id="analysis-status-badge" class="badge badge-pending">Idle</span>
+                </div>
+
+                <div id="analysis-loading" class="loading-box" hidden>
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span id="analysis-loading-text">Running evidence extraction, memory recall, and Groq synthesis...</span>
+                </div>
+
+                <div id="analysis-report-body" class="stack-list">
+                  <p class="muted">
+                    Select an incident and click <strong>Analyze (Memory-Enabled)</strong> or
+                    <strong>Analyze (Cold-Start)</strong> to generate a structured investigation report.
+                  </p>
+                </div>
+              </section>
+
+              <!-- Cold-Start vs Memory-Enabled Comparison -->
+              <section id="comparison-panel" class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Cold-Start vs. Memory-Enabled Comparison</h2>
+                    <p class="panel-subtitle">Compare telemetry-only vs. Hindsight-grounded triage</p>
+                  </div>
+                </div>
+                <div id="comparison-body" class="comparison-empty">
+                  <p class="muted">
+                    Run both modes or click <strong>Compare Modes</strong> to inspect differences in hypotheses,
+                    confidence, latency, tokens, and validated memory references.
+                  </p>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <!-- SECTION 3: INVESTIGATION HISTORY -->
+        <section id="section-history" class="view-section">
+          <div class="panel filters-bar">
+            <div class="filter-group grow">
+              <label for="history-search" class="field-label">Search</label>
+              <input
+                id="history-search"
+                class="input"
+                type="search"
+                placeholder="Search ID, title, service, tag, or symptom..."
+              />
+            </div>
+            <div class="filter-group">
+              <label for="history-severity" class="field-label">Severity</label>
+              <select id="history-severity" class="input">
+                <option value="">All Severities</option>
+                <option value="SEV-1">SEV-1</option>
+                <option value="SEV-2">SEV-2</option>
+                <option value="SEV-3">SEV-3</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="history-status" class="field-label">Status</label>
+              <select id="history-status" class="input">
+                <option value="">All Statuses</option>
+                <option value="open">Open</option>
+                <option value="investigating">Investigating</option>
+                <option value="mitigated">Mitigated</option>
+                <option value="resolved">Resolved</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="history-lifecycle" class="field-label">Lifecycle Stage</label>
+              <select id="history-lifecycle" class="input">
+                <option value="">All Stages</option>
+                <option value="submitted">Submitted</option>
+                <option value="analyzed">Analyzed</option>
+                <option value="under_investigation">Under Investigation</option>
+                <option value="resolved">Resolved</option>
+                <option value="verified">Verified</option>
+              </select>
+            </div>
+          </div>
+
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Incident Investigation Log</h2>
+                <p id="history-count" class="panel-subtitle">Loading records...</p>
+              </div>
+              <span class="badge badge-tag">SQLite Persisted</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Severity</th>
+                    <th>Incident &amp; Service</th>
+                    <th>Status</th>
+                    <th>Lifecycle</th>
+                    <th>Created (UTC)</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="history-table-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Persisted Investigation Snapshots vs Engineer Corrections Inspector -->
+          <section id="history-inspector-panel" class="panel" hidden>
+            <div class="panel-header">
+              <div>
+                <h2 id="history-inspector-title">Investigation Record Details</h2>
+                <p id="history-inspector-subtitle" class="panel-subtitle"></p>
+              </div>
+              <div class="badge-row">
+                <select id="history-lifecycle-select" class="input input-xs" aria-label="Change lifecycle stage">
+                  <option value="submitted">submitted</option>
+                  <option value="analyzed">analyzed</option>
+                  <option value="under_investigation">under_investigation</option>
+                  <option value="resolved">resolved</option>
+                  <option value="verified">verified</option>
+                </select>
+                <button id="history-update-lifecycle-btn" class="btn btn-secondary btn-xs" type="button">
+                  Update Stage
+                </button>
+                <button id="history-open-analyzer-btn" class="btn btn-primary btn-xs" type="button">
+                  Open in Analyzer
+                </button>
+              </div>
+            </div>
+
+            <div class="history-split-grid">
+              <div>
+                <h3>Original AI Investigation Snapshots <span class="badge badge-pending">AI Unverified</span></h3>
+                <div id="history-ai-snapshots" class="stack-list mt-sm"></div>
+              </div>
+              <div>
+                <h3>Engineer Corrections &amp; Verification <span class="badge badge-ok">Human Record</span></h3>
+                <div id="history-engineer-records" class="stack-list mt-sm"></div>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- SECTION 4: MEMORY EXPLORER -->
+        <section id="section-memory" class="view-section">
+          <div class="panel memory-banner">
+            <div class="memory-banner-header">
+              <div>
+                <span id="memory-status-badge" class="badge badge-pending">Checking</span>
+                <h2 class="mt-sm">Hindsight Persistent Memory Explorer</h2>
+                <p id="memory-notice" class="detail-text mt-xs">
+                  Checking Hindsight integration status...
+                </p>
+              </div>
+              <button id="refresh-memory-btn" class="btn btn-secondary btn-sm" type="button">
+                Refresh Status
+              </button>
+            </div>
+
+            <div class="memory-meta-grid">
+              <div class="meta-box">
+                <span class="kpi-label">Provider</span>
+                <strong id="memory-provider">—</strong>
+              </div>
+              <div class="meta-box">
+                <span class="kpi-label">Memory Bank ID</span>
+                <strong id="memory-bank-id" class="mono">—</strong>
+              </div>
+              <div class="meta-box">
+                <span class="kpi-label">Connectivity</span>
+                <strong id="memory-configured">—</strong>
+              </div>
+              <div class="meta-box">
+                <span class="kpi-label">Stored Memory Units</span>
+                <strong id="memory-records-count">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div id="memory-capabilities-grid" class="capabilities-grid"></div>
+
+          <div class="history-split-grid">
+            <!-- Live Recall -->
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Recall Memories</h2>
+                  <p class="panel-subtitle">Query Hindsight via <code>POST /api/memory/recall</code></p>
+                </div>
+              </div>
+              <form id="memory-recall-form" class="stack-form">
+                <div class="form-field">
+                  <label for="recall-query-input" class="field-label">Search Query</label>
+                  <input
+                    id="recall-query-input"
+                    class="input"
+                    type="text"
+                    required
+                    minlength="3"
+                    placeholder="e.g., JVM DNS cache stale IP 502 or OOMKilled"
+                  />
+                </div>
+                <div class="form-grid-2">
+                  <div class="form-field">
+                    <label for="recall-budget" class="field-label">Budget</label>
+                    <select id="recall-budget" class="input">
+                      <option value="low">low</option>
+                      <option value="mid" selected>mid</option>
+                      <option value="high">high</option>
+                    </select>
+                  </div>
+                  <div class="form-field align-end">
+                    <button id="recall-submit-btn" class="btn btn-primary full-width" type="submit">
+                      Run Recall
+                    </button>
+                  </div>
+                </div>
+              </form>
+              <div id="memory-recall-results" class="stack-list mt-md">
+                <p class="muted">Run a query to inspect real recalled records from Hindsight. Empty banks return 0 records.</p>
+              </div>
+            </section>
+
+            <!-- Live Reflect -->
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Reflect on Operational Patterns</h2>
+                  <p class="panel-subtitle">Synthesize via <code>POST /api/memory/reflect</code></p>
+                </div>
+              </div>
+              <form id="memory-reflect-form" class="stack-form">
+                <div class="form-field">
+                  <label for="reflect-query-input" class="field-label">Reflection Question</label>
+                  <input
+                    id="reflect-query-input"
+                    class="input"
+                    type="text"
+                    required
+                    minlength="3"
+                    placeholder="e.g., What recurring failure modes have been verified?"
+                  />
+                </div>
+                <div class="form-grid-2">
+                  <div class="form-field">
+                    <label for="reflect-budget" class="field-label">Budget</label>
+                    <select id="reflect-budget" class="input">
+                      <option value="low" selected>low</option>
+                      <option value="mid">mid</option>
+                      <option value="high">high</option>
+                    </select>
+                  </div>
+                  <div class="form-field align-end">
+                    <button id="reflect-submit-btn" class="btn btn-secondary full-width" type="submit">
+                      Run Reflect
+                    </button>
+                  </div>
+                </div>
+              </form>
+              <div id="memory-reflect-results" class="stack-list mt-md">
+                <p class="muted">Ask a synthesis question across retained incident resolutions.</p>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- SECTION 5: ANALYTICS -->
+        <section id="section-analytics" class="view-section">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>SQLite Operational &amp; Memory Analytics</h2>
+                <p id="analytics-generated-meta" class="panel-subtitle">
+                  Computed from persisted incidents, AI investigations, engineer feedback, and runbooks
+                </p>
+              </div>
+              <button id="refresh-analytics-btn" class="btn btn-secondary btn-sm" type="button">
+                ↻ Refresh Analytics
+              </button>
+            </div>
+            <div id="analytics-error-banner" class="alert-banner alert-error" hidden>
+              <span id="analytics-error-text"></span>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <span class="kpi-label">Total Incidents</span>
+              <strong id="an-total" class="kpi-value">—</strong>
+              <span class="kpi-meta">Persisted in SQLite</span>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label">Verified Resolutions</span>
+              <strong id="an-verified" class="kpi-value">—</strong>
+              <span id="an-retentions-meta" class="kpi-meta">Retained: — · Failed: —</span>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label">Avg Analysis Latency</span>
+              <strong id="an-latency" class="kpi-value">—</strong>
+              <span id="an-latency-meta" class="kpi-meta">Cold vs. Memory</span>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label">Memory Hit Rate</span>
+              <strong id="an-memory-hit" class="kpi-value">—</strong>
+              <span id="an-token-meta" class="kpi-meta">Tokens: —</span>
+            </article>
+          </div>
+
+          <div class="history-split-grid">
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Severity Distribution</h2>
+                  <p class="panel-subtitle">Computed strictly from SQLite incidents</p>
+                </div>
+              </div>
+              <div id="analytics-severity-bars" class="stack-list"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Lifecycle Stage Distribution</h2>
+                  <p class="panel-subtitle">Submitted through Verified states</p>
+                </div>
+              </div>
+              <div id="analytics-lifecycle-bars" class="stack-list"></div>
+            </section>
+          </div>
+
+          <div class="history-split-grid">
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Top Affected Services &amp; Categories</h2>
+                  <p class="panel-subtitle">Verified coverage by service</p>
+                </div>
+              </div>
+              <div id="analytics-services-list" class="stack-list"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Incident &amp; Learning Trends</h2>
+                  <p class="panel-subtitle">Daily incidents, investigations, verifications, and retentions</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table data-table-compact">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Incidents</th>
+                      <th>Analyses</th>
+                      <th>Verified</th>
+                      <th>Retained</th>
+                    </tr>
+                  </thead>
+                  <tbody id="analytics-trends-body">
+                    <tr><td colspan="5" class="muted">Loading trends...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- SECTION 6: RUNBOOKS -->
+        <section id="section-runbooks" class="view-section">
+          <div class="alert-banner alert-info">
+            <div>
+              <strong>Advisory Runbooks Only:</strong>
+              Runbooks are generated strictly from engineer-verified, successful incident resolutions
+              and require explicit human review. OpsMind AI never automatically executes remediation commands.
+            </div>
+            <span class="badge badge-ok">Human-in-the-Loop</span>
+          </div>
+
+          <div class="history-split-grid">
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Create Runbook from Verified Incident</h2>
+                  <p class="panel-subtitle">
+                    Requires SRE or Admin sign-in and a verified incident resolution
+                  </p>
+                </div>
+              </div>
+              <form id="runbook-create-form" class="stack-form">
+                <div class="form-field">
+                  <label for="runbook-incident-select" class="field-label">Verified Incident *</label>
+                  <select id="runbook-incident-select" class="input" required>
+                    <option value="">Select a verified incident...</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="runbook-title-input" class="field-label">Runbook Title (optional override)</label>
+                  <input
+                    id="runbook-title-input"
+                    class="input"
+                    type="text"
+                    maxlength="180"
+                    placeholder="Defaults to service and incident title"
+                  />
+                </div>
+                <div class="form-field">
+                  <label for="runbook-diag-input" class="field-label">Diagnostic Steps (one per line, optional)</label>
+                  <textarea
+                    id="runbook-diag-input"
+                    class="input textarea"
+                    rows="3"
+                    placeholder="Leave blank to inherit diagnostic steps from latest investigation..."
+                  ></textarea>
+                </div>
+                <div class="form-field">
+                  <label for="runbook-risks-input" class="field-label">Risks &amp; Guardrails (one per line, optional)</label>
+                  <textarea
+                    id="runbook-risks-input"
+                    class="input textarea"
+                    rows="2"
+                    placeholder="Leave blank to inherit remediation risks..."
+                  ></textarea>
+                </div>
+                <div class="form-field">
+                  <label for="runbook-rollback-input" class="field-label">Rollback Instructions (one per line, optional)</label>
+                  <textarea
+                    id="runbook-rollback-input"
+                    class="input textarea"
+                    rows="2"
+                    placeholder="Leave blank to inherit rollback considerations..."
+                  ></textarea>
+                </div>
+                <div id="runbook-form-error" class="form-error" hidden></div>
+                <div class="form-actions-row">
+                  <button id="create-runbook-btn" class="btn btn-primary" type="submit">
+                    Create Advisory Runbook
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Persisted Advisory Runbooks</h2>
+                  <p id="runbooks-count-subtitle" class="panel-subtitle">Loading runbooks...</p>
+                </div>
+                <button id="refresh-runbooks-btn" class="btn btn-secondary btn-sm" type="button">
+                  ↻ Refresh
+                </button>
+              </div>
+              <div id="runbooks-list" class="stack-list">
+                <p class="muted">No advisory runbooks persisted yet.</p>
+              </div>
+            </section>
+          </div>
+
+          <section id="runbook-detail-panel" class="panel" hidden>
+            <div class="panel-header">
+              <div>
+                <h2 id="runbook-detail-title">Runbook Detail</h2>
+                <p id="runbook-detail-meta" class="panel-subtitle"></p>
+              </div>
+              <span class="badge badge-sev2">Advisory Only — No Auto-Execute</span>
+            </div>
+            <div id="runbook-detail-body" class="stack-list"></div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Incident Submission Modal -->
+  <div id="submit-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="submit-modal-title" hidden>
+    <div class="modal-backdrop" data-close-modal="true"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="submit-modal-title">Report New Incident</h2>
+          <p class="panel-subtitle">Submit live telemetry for structured triage &amp; analyzer intake</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="true" aria-label="Close modal">✕</button>
+      </div>
+
+      <form id="incident-form" class="modal-body">
+        <div class="form-row">
+          <div class="form-field grow">
+            <label for="inc-title" class="field-label">Incident Title *</label>
+            <input
+              id="inc-title"
+              name="title"
+              class="input"
+              type="text"
+              required
+              minlength="5"
+              placeholder="e.g., Inventory API 504 timeouts after schema migration"
+            />
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-field">
+            <label for="inc-service" class="field-label">Affected Service *</label>
+            <input
+              id="inc-service"
+              name="service"
+              class="input"
+              type="text"
+              required
+              minlength="2"
+              placeholder="e.g., inventory-api"
+            />
+          </div>
+          <div class="form-field">
+            <label for="inc-env" class="field-label">Environment</label>
+            <select id="inc-env" name="environment" class="input">
+              <option value="production">production</option>
+              <option value="staging">staging</option>
+              <option value="development">development</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="inc-severity" class="field-label">Severity</label>
+            <select id="inc-severity" name="severity" class="input">
+              <option value="SEV-1">SEV-1 (Critical)</option>
+              <option value="SEV-2" selected>SEV-2 (High)</option>
+              <option value="SEV-3">SEV-3 (Moderate)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="inc-reporter" class="field-label">Reporter</label>
+            <input
+              id="inc-reporter"
+              name="reporter"
+              class="input"
+              type="text"
+              value="oncall-sre"
+            />
+          </div>
+          <div class="form-field">
+            <label for="inc-tags" class="field-label">Tags (comma-separated)</label>
+            <input
+              id="inc-tags"
+              name="tags"
+              class="input"
+              type="text"
+              placeholder="kubernetes, timeout, postgres"
+            />
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="inc-blast" class="field-label">Blast Radius</label>
+          <input
+            id="inc-blast"
+            name="blast_radius"
+            class="input"
+            type="text"
+            placeholder="e.g., 12% of US-West order confirmations delayed"
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="inc-symptoms" class="field-label">Observed Symptoms *</label>
+          <textarea
+            id="inc-symptoms"
+            name="symptoms"
+            class="input textarea"
+            rows="3"
+            required
+            minlength="10"
+            placeholder="Describe alert triggers, customer impact, and recent deploys..."
+          ></textarea>
+        </div>
+
+        <div class="form-field">
+          <div class="label-with-action">
+            <label for="inc-logs" class="field-label">Raw Logs / Stack Trace</label>
+            <button id="fill-sample-log-btn" class="btn btn-ghost btn-xs" type="button">
+              Load sample incident
+            </button>
+          </div>
+          <textarea
+            id="inc-logs"
+            name="logs"
+            class="input textarea mono"
+            rows="5"
+            placeholder="Paste Kubernetes events, application tracebacks, or ingress logs..."
+          ></textarea>
+        </div>
+
+        <div id="form-error" class="form-error" hidden></div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="true">Cancel</button>
+          <button id="submit-incident-btn" class="btn btn-primary" type="submit">
+            Submit &amp; Open in Analyzer
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Role Sign-In Modal -->
+  <div id="auth-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+    <div class="modal-backdrop" data-close-auth-modal="true"></div>
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <div>
+          <h2 id="auth-modal-title">Engineer Role Sign-In</h2>
+          <p id="auth-modal-hint" class="panel-subtitle">
+            SRE or Admin authentication is required for verification, Hindsight retention, and runbook creation
+          </p>
+        </div>
+        <button class="icon-btn" type="button" data-close-auth-modal="true" aria-label="Close sign-in modal">✕</button>
+      </div>
+      <form id="auth-form" class="modal-body">
+        <div class="form-field">
+          <label for="auth-username" class="field-label">Engineer Handle *</label>
+          <input id="auth-username" class="input" type="text" required minlength="2" maxlength="80" value="oncall-sre" />
+        </div>
+        <div class="form-field">
+          <label for="auth-role" class="field-label">Role *</label>
+          <select id="auth-role" class="input" required>
+            <option value="sre" selected>sre (Verify Feedback, Memory Retain, Create Runbooks)</option>
+            <option value="admin">admin (Full Operator Access)</option>
+            <option value="viewer">viewer (Read-Only Session)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="auth-passcode" class="field-label">Role Passcode *</label>
+          <input
+            id="auth-passcode"
+            class="input mono"
+            type="password"
+            required
+            placeholder="Enter configured role passcode"
+            autocomplete="current-password"
+          />
+        </div>
+        <div id="auth-form-error" class="form-error" hidden></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-auth-modal="true">Cancel</button>
+          <button id="auth-submit-btn" class="btn btn-primary" type="submit">Authenticate Session</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
