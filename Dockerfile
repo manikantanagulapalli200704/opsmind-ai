@@ -20,8 +20,6 @@ RUN mkdir -p /app/data && chown -R opsmind:opsmind /app
 
 USER opsmind
 
-VOLUME ["/app/data"]
-
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
