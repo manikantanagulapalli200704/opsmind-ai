@@ -108,7 +108,7 @@ jobs:
             sleep 1
           done
           curl -sf http://127.0.0.1:8001/api/health
-          docker exec opsmind-ci-rootvol python -c "import pathlib; pids=[p for p in pathlib.Path('/proc').iterdir() if p.name.isdigit() and 'uvicorn' in (p/'cmdline').read_text(errors='ignore')]; assert pids, 'uvicorn process not found'; uids=[int(l.split()[1]) for p in pids for l in (p/'status').read_text().splitlines() if l.startswith('Uid:')]; print('uvicorn_uids:', uids); assert all(u != 0 for u in uids), f'uvicorn running as root: {uids}'"
+          docker exec opsmind-ci-rootvol python -c "import os, pathlib; me=os.getpid(); pids=[p for p in pathlib.Path('/proc').iterdir() if p.name.isdigit() and int(p.name) != me and 'app.main:app' in (p/'cmdline').read_text(errors='ignore')]; assert pids, 'uvicorn process not found'; uids=[int(l.split()[1]) for p in pids for l in (p/'status').read_text().splitlines() if l.startswith('Uid:')]; print('uvicorn_uids:', uids); assert all(u != 0 for u in uids), f'uvicorn running as root: {uids}'"
           curl -sf -X POST http://127.0.0.1:8001/api/incidents \
             -H "Content-Type: application/json" \
             -d '{"title":"Root Volume Persistence Test","service":"ci-api","severity":"SEV-2","symptoms":"Verifying root-owned bind mount initialization and persistence.","logs":"INFO test log"}' \
@@ -126,6 +126,6 @@ jobs:
             sleep 1
           done
           curl -sf "http://127.0.0.1:8001/api/incidents/${inc_id}" | grep -q "$inc_id"
-          docker exec opsmind-ci-rootvol python -c "import pathlib; pids=[p for p in pathlib.Path('/proc').iterdir() if p.name.isdigit() and 'uvicorn' in (p/'cmdline').read_text(errors='ignore')]; assert pids; uids=[int(l.split()[1]) for p in pids for l in (p/'status').read_text().splitlines() if l.startswith('Uid:')]; assert all(u != 0 for u in uids)"
+          docker exec opsmind-ci-rootvol python -c "import os, pathlib; me=os.getpid(); pids=[p for p in pathlib.Path('/proc').iterdir() if p.name.isdigit() and int(p.name) != me and 'app.main:app' in (p/'cmdline').read_text(errors='ignore')]; assert pids; uids=[int(l.split()[1]) for p in pids for l in (p/'status').read_text().splitlines() if l.startswith('Uid:')]; assert all(u != 0 for u in uids)"
           docker rm -f opsmind-ci-rootvol
           sudo rm -rf /tmp/opsmind_ci_root_vol
