@@ -32,6 +32,18 @@ from app.models.incident import (
 
 _INCIDENT_ID_RE = re.compile(r"^INC-\d{4}-(\d+)$")
 _RUNBOOK_ID_RE = re.compile(r"^RB-\d{4}-(\d+)$")
+_INIT_LOCKS_GUARD = Lock()
+_INIT_LOCKS_BY_PATH: Dict[str, Lock] = {}
+
+
+def _get_path_init_lock(db_path: str) -> Lock:
+    key = str(Path(db_path).resolve())
+    with _INIT_LOCKS_GUARD:
+        lock = _INIT_LOCKS_BY_PATH.get(key)
+        if lock is None:
+            lock = Lock()
+            _INIT_LOCKS_BY_PATH[key] = lock
+        return lock
 
 
 def _utc_now_iso() -> str:
@@ -57,19 +69,29 @@ class SQLiteStore:
     def __init__(self, db_path: str) -> None:
         self._db_path = db_path
         self._lock = Lock()
+        self._closed = False
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(db_path, timeout=30.0, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
-        with self._lock:
-            self._conn.execute("PRAGMA foreign_keys = ON;")
-            self._conn.execute("PRAGMA busy_timeout = 10000;")
-            self._conn.execute("PRAGMA journal_mode = WAL;")
-            self._create_tables()
-            self._seed_synthetic_if_empty()
+        path_lock = _get_path_init_lock(db_path)
+        with path_lock:
+            self._conn = sqlite3.connect(db_path, timeout=30.0, check_same_thread=False)
+            self._conn.row_factory = sqlite3.Row
+            try:
+                with self._lock:
+                    self._conn.execute("PRAGMA foreign_keys = ON;")
+                    self._conn.execute("PRAGMA busy_timeout = 10000;")
+                    self._conn.execute("PRAGMA journal_mode = WAL;")
+                    self._create_tables()
+                    self._seed_synthetic_if_empty()
+            except Exception:
+                self._conn.close()
+                self._closed = True
+                raise
 
     def close(self) -> None:
         with self._lock:
-            self._conn.close()
+            if not self._closed:
+                self._conn.close()
+                self._closed = True
 
     def _create_tables(self) -> None:
         self._conn.executescript(

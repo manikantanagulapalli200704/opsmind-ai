@@ -7,6 +7,7 @@ from app.api.dependencies import get_incident_service
 from app.core.config import Settings, get_settings
 from app.core.security import (
     AuthenticatedUser,
+    get_optional_current_user,
     require_roles,
     require_roles_when_public,
     validate_requested_bank_id,
@@ -56,10 +57,14 @@ def list_incidents(
 )
 def create_incident(
     payload: IncidentCreate,
-    _public_user: Optional[AuthenticatedUser] = Depends(require_roles_when_public("sre", "admin")),
+    public_user: Optional[AuthenticatedUser] = Depends(require_roles_when_public("sre", "admin")),
+    optional_user: Optional[AuthenticatedUser] = Depends(get_optional_current_user),
     service: IncidentService = Depends(get_incident_service),
 ) -> Incident:
     """Create and persist a new incident record from the submission interface."""
+    effective_user = public_user or optional_user
+    if effective_user is not None:
+        payload = payload.model_copy(update={"reporter": effective_user.username})
     return service.create_incident(payload)
 
 
@@ -156,14 +161,15 @@ def submit_feedback(
     incident_id: str,
     payload: EngineerFeedbackCreate,
     response: Response,
-    _current_user: AuthenticatedUser = Depends(require_roles("sre", "admin")),
+    current_user: AuthenticatedUser = Depends(require_roles("sre", "admin")),
     settings: Settings = Depends(get_settings),
     service: IncidentService = Depends(get_incident_service),
 ) -> EngineerFeedbackResponse:
     """Persist engineer verification feedback and idempotently retain verified fixes in Hindsight."""
     if payload.bank_id is not None:
         validate_requested_bank_id(settings, payload.bank_id)
-    result = service.submit_feedback(incident_id, payload)
+    bound_payload = payload.model_copy(update={"verified_by": current_user.username})
+    result = service.submit_feedback(incident_id, bound_payload)
     if result is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

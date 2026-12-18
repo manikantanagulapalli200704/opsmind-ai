@@ -1,11 +1,13 @@
 """FastAPI entrypoint for OpsMind AI."""
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.dependencies import get_sqlite_store
 from app.api.routes.analytics import router as analytics_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.health import router as health_router
@@ -19,6 +21,19 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """Ensure SQLite store is initialized once before handling concurrent requests."""
+    store = get_sqlite_store()
+    try:
+        yield
+    finally:
+        try:
+            store.close()
+        except Exception:
+            pass
+
+
 def create_app() -> FastAPI:
     """Construct and configure the OpsMind AI FastAPI application."""
     settings = get_settings()
@@ -29,6 +44,7 @@ def create_app() -> FastAPI:
         description="OpsMind AI — The AI Incident Response Engineer That Never Forgets.",
         docs_url="/api/docs",
         redoc_url="/api/redoc",
+        lifespan=_lifespan,
     )
 
     rate_limiter = SlidingWindowRateLimiter(window_seconds=60.0)

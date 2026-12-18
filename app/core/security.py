@@ -157,6 +157,22 @@ def get_current_user(
     return decode_access_token(settings, credentials.credentials)
 
 
+def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    settings: Settings = Depends(get_settings),
+) -> Optional[AuthenticatedUser]:
+    """Validate and return AuthenticatedUser if an Authorization credential is supplied, else None."""
+    if credentials is None:
+        return None
+    if credentials.scheme.lower() != "bearer" or not credentials.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication header. Provide a valid Bearer token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return decode_access_token(settings, credentials.credentials)
+
+
 def require_roles(*allowed_roles: str) -> Callable[[AuthenticatedUser], AuthenticatedUser]:
     """FastAPI dependency enforcing role-based authorization."""
 
