@@ -40,12 +40,22 @@
     }
   }
 
+  const LIFECYCLE_STAGES = [
+    { key: "submitted", label: "Submitted" },
+    { key: "analyzed", label: "Analyzed" },
+    { key: "under_investigation", label: "Under Investigation" },
+    { key: "resolved", label: "Resolved" },
+    { key: "verified", label: "Verified" },
+  ];
+
   const state = {
     apiBaseUrl: resolveInitialApiBaseUrl(),
     authSession: resolveInitialAuthSession(),
     sessionVersion: 0,
     activeSection: "overview",
     incidents: [],
+    historyIncidents: [],
+    historyFiltersActive: false,
     stats: null,
     analytics: null,
     runbooks: [],
@@ -61,6 +71,9 @@
     submittingIncident: false,
     submittingFeedback: false,
     creatingRunbook: false,
+    updatingLifecycle: false,
+    retainingMemory: false,
+    retryingFeedbackIds: {},
   };
 
   const els = {
@@ -110,16 +123,30 @@
     analyzerLogs: document.getElementById("analyzer-logs"),
     analyzerObservedWrap: document.getElementById("analyzer-observed-wrap"),
     analyzerObservedList: document.getElementById("analyzer-observed-list"),
+    analyzerLifecycleStepper: document.getElementById("analyzer-lifecycle-stepper"),
+    analyzerLifecycleSelect: document.getElementById("analyzer-lifecycle-select"),
+    analyzerLifecycleNotes: document.getElementById("analyzer-lifecycle-notes"),
+    analyzerUpdateLifecycleBtn: document.getElementById("analyzer-update-lifecycle-btn"),
     analysisModeSubtitle: document.getElementById("analysis-mode-subtitle"),
     analysisStatusBadge: document.getElementById("analysis-status-badge"),
     analysisLoading: document.getElementById("analysis-loading"),
     analysisLoadingText: document.getElementById("analysis-loading-text"),
     analysisReportBody: document.getElementById("analysis-report-body"),
     comparisonBody: document.getElementById("comparison-body"),
+    aiEngineerDiffBadge: document.getElementById("ai-engineer-diff-badge"),
+    aiEngineerComparisonBody: document.getElementById("ai-engineer-comparison-body"),
 
     // Feedback
     feedbackIncidentStageBadge: document.getElementById("feedback-incident-stage-badge"),
+    feedbackRbacBanner: document.getElementById("feedback-rbac-banner"),
+    feedbackRbacText: document.getElementById("feedback-rbac-text"),
     feedbackForm: document.getElementById("feedback-form"),
+    fbOutcome: document.getElementById("fb-outcome"),
+    fbVerifiedBy: document.getElementById("fb-verified-by"),
+    fbIdentityBadge: document.getElementById("fb-identity-badge"),
+    fbIsVerified: document.getElementById("fb-is-verified"),
+    fbRetainToHindsight: document.getElementById("fb-retain-to-hindsight"),
+    fbRetentionPreview: document.getElementById("fb-retention-preview"),
     feedbackFormError: document.getElementById("feedback-form-error"),
     submitFeedbackBtn: document.getElementById("submit-feedback-btn"),
     analyzerFeedbackHistory: document.getElementById("analyzer-feedback-history"),
@@ -129,14 +156,18 @@
     historySeverity: document.getElementById("history-severity"),
     historyStatus: document.getElementById("history-status"),
     historyLifecycle: document.getElementById("history-lifecycle"),
+    historyClearFiltersBtn: document.getElementById("history-clear-filters-btn"),
     historyCount: document.getElementById("history-count"),
     historyTableBody: document.getElementById("history-table-body"),
     historyInspectorPanel: document.getElementById("history-inspector-panel"),
     historyInspectorTitle: document.getElementById("history-inspector-title"),
     historyInspectorSubtitle: document.getElementById("history-inspector-subtitle"),
     historyLifecycleSelect: document.getElementById("history-lifecycle-select"),
+    historyLifecycleNotes: document.getElementById("history-lifecycle-notes"),
     historyUpdateLifecycleBtn: document.getElementById("history-update-lifecycle-btn"),
     historyOpenAnalyzerBtn: document.getElementById("history-open-analyzer-btn"),
+    historyLifecycleStepper: document.getElementById("history-lifecycle-stepper"),
+    historyAiVsEngineerDiff: document.getElementById("history-ai-vs-engineer-diff"),
     historyAiSnapshots: document.getElementById("history-ai-snapshots"),
     historyEngineerRecords: document.getElementById("history-engineer-records"),
 
@@ -159,6 +190,12 @@
     reflectBudget: document.getElementById("reflect-budget"),
     reflectSubmitBtn: document.getElementById("reflect-submit-btn"),
     memoryReflectResults: document.getElementById("memory-reflect-results"),
+    retainRbacBanner: document.getElementById("retain-rbac-banner"),
+    memoryRetainForm: document.getElementById("memory-retain-form"),
+    retainIncidentSelect: document.getElementById("retain-incident-select"),
+    retainSubmitBtn: document.getElementById("retain-submit-btn"),
+    retainPreviewBox: document.getElementById("retain-preview-box"),
+    retainFormResult: document.getElementById("retain-form-result"),
 
     // Auth
     sidebarAuthBadge: document.getElementById("sidebar-auth-badge"),
@@ -200,6 +237,10 @@
     runbooksList: document.getElementById("runbooks-list"),
     runbooksCountSubtitle: document.getElementById("runbooks-count-subtitle"),
     refreshRunbooksBtn: document.getElementById("refresh-runbooks-btn"),
+    runbookRbacBanner: document.getElementById("runbook-rbac-banner"),
+    runbooksFilterService: document.getElementById("runbooks-filter-service"),
+    runbooksFilterCategory: document.getElementById("runbooks-filter-category"),
+    runbooksClearFiltersBtn: document.getElementById("runbooks-clear-filters-btn"),
     runbookDetailPanel: document.getElementById("runbook-detail-panel"),
     runbookDetailTitle: document.getElementById("runbook-detail-title"),
     runbookDetailMeta: document.getElementById("runbook-detail-meta"),
@@ -209,6 +250,8 @@
     submitModal: document.getElementById("submit-modal"),
     openSubmitBtn: document.getElementById("open-submit-btn"),
     incidentForm: document.getElementById("incident-form"),
+    incReporter: document.getElementById("inc-reporter"),
+    incReporterBadge: document.getElementById("inc-reporter-badge"),
     fillSampleLogBtn: document.getElementById("fill-sample-log-btn"),
     submitIncidentBtn: document.getElementById("submit-incident-btn"),
     formError: document.getElementById("form-error"),
@@ -306,6 +349,8 @@
 
   function clearSensitiveUiState() {
     state.incidents = [];
+    state.historyIncidents = [];
+    state.historyFiltersActive = false;
     state.stats = null;
     state.analytics = null;
     state.runbooks = [];
@@ -316,6 +361,7 @@
     state.investigationsByIncidentId = {};
     state.feedbackByIncidentId = {};
     state.memoryStatus = null;
+    state.retryingFeedbackIds = {};
 
     if (els.kpiActive) els.kpiActive.textContent = "—";
     if (els.kpiSev1) els.kpiSev1.textContent = "—";
@@ -323,6 +369,8 @@
     if (els.kpiMttr) els.kpiMttr.textContent = "—";
     if (els.historyInspectorPanel) els.historyInspectorPanel.hidden = true;
     if (els.runbookDetailPanel) els.runbookDetailPanel.hidden = true;
+    if (els.retainPreviewBox) els.retainPreviewBox.hidden = true;
+    if (els.retainFormResult) els.retainFormResult.innerHTML = "";
     if (els.memoryRecallResults) {
       els.memoryRecallResults.innerHTML = `<p class="muted">Enter a symptom or failure query to search Hindsight memory.</p>`;
     }
@@ -330,19 +378,86 @@
       els.memoryReflectResults.innerHTML = `<p class="muted">Ask Hindsight to synthesize patterns across retained incidents.</p>`;
     }
     if (els.feedbackForm) els.feedbackForm.reset();
+    if (els.fbRetainToHindsight) els.fbRetainToHindsight.checked = true;
     if (els.feedbackFormError) els.feedbackFormError.hidden = true;
     if (els.runbookFormError) els.runbookFormError.hidden = true;
     if (els.analyzerErrorBanner) els.analyzerErrorBanner.hidden = true;
+    syncAuthenticatedIdentityFields();
+    updateRetentionPreview();
 
     renderOverview();
     renderAnalyzer();
     renderHistory();
     renderAnalytics();
     renderRunbooks();
+    renderRetainSelector();
   }
 
   function isSessionStale(capturedVersion) {
     return capturedVersion !== state.sessionVersion;
+  }
+
+  function getAuthenticatedHandle() {
+    if (state.authSession && state.authSession.username) {
+      return state.authSession.username;
+    }
+    return "oncall-sre";
+  }
+
+  function hasOperatorRole() {
+    return Boolean(
+      state.authSession &&
+        state.authSession.token &&
+        (state.authSession.role === "sre" || state.authSession.role === "admin")
+    );
+  }
+
+  function syncAuthenticatedIdentityFields() {
+    const handle = getAuthenticatedHandle();
+    const isAuthed = Boolean(state.authSession && state.authSession.token);
+    const badgeLabel = isAuthed ? `Authenticated (${state.authSession.role})` : "Guest default";
+
+    if (els.fbVerifiedBy) {
+      els.fbVerifiedBy.value = handle;
+      els.fbVerifiedBy.readOnly = isAuthed;
+      els.fbVerifiedBy.title = isAuthed
+        ? "Bound to your authenticated session identity"
+        : "";
+    }
+    if (els.fbIdentityBadge) {
+      els.fbIdentityBadge.textContent = badgeLabel;
+      els.fbIdentityBadge.className = `badge ${isAuthed ? "badge-ok" : "badge-tag"}`;
+    }
+    if (els.incReporter) {
+      els.incReporter.value = handle;
+      els.incReporter.readOnly = isAuthed;
+      els.incReporter.title = isAuthed
+        ? "Bound to your authenticated session identity"
+        : "";
+    }
+    if (els.incReporterBadge) {
+      els.incReporterBadge.textContent = badgeLabel;
+      els.incReporterBadge.className = `badge ${isAuthed ? "badge-ok" : "badge-tag"}`;
+    }
+  }
+
+  function renderRbacBanners() {
+    const isOperator = hasOperatorRole();
+    const roleName = state.authSession?.role || "guest";
+    const msg = state.authSession
+      ? `Signed in as '${state.authSession.username}' (${roleName}) — SRE or Admin role is required for this action.`
+      : "Currently browsing as Guest (Read) — SRE or Admin sign-in is required for verification, Hindsight retention, lifecycle updates, and runbook creation.";
+
+    if (els.feedbackRbacBanner) {
+      els.feedbackRbacBanner.hidden = isOperator;
+      if (els.feedbackRbacText) els.feedbackRbacText.textContent = msg;
+    }
+    if (els.retainRbacBanner) {
+      els.retainRbacBanner.hidden = isOperator;
+    }
+    if (els.runbookRbacBanner) {
+      els.runbookRbacBanner.hidden = isOperator;
+    }
   }
 
   async function apiFetch(path, options = {}) {
@@ -469,6 +584,7 @@
 
   function openModal() {
     els.formError.hidden = true;
+    syncAuthenticatedIdentityFields();
     els.submitModal.hidden = false;
   }
 
@@ -477,15 +593,20 @@
   }
 
   async function selectIncidentInAnalyzer(incidentId, autoAnalyzeMode = null) {
+    if (!incidentId) return;
+    const reqSessionVersion = state.sessionVersion;
     state.selectedIncidentId = incidentId;
     els.analyzerErrorBanner.hidden = true;
+    if (els.analyzerLifecycleNotes) els.analyzerLifecycleNotes.value = "";
     renderAnalyzer();
     switchSection("analyzer");
 
     await Promise.all([
+      loadIncidentDetail(incidentId),
       loadIncidentInvestigations(incidentId),
       loadIncidentFeedback(incidentId),
     ]);
+    if (isSessionStale(reqSessionVersion)) return;
 
     renderAnalyzer();
     if (autoAnalyzeMode === "memory") {
@@ -600,6 +721,36 @@
     `;
   }
 
+  function upsertIncidentInCache(incident) {
+    if (!incident || !incident.id) return;
+    const patchList = (list) => {
+      const idx = list.findIndex((item) => item.id === incident.id);
+      if (idx >= 0) {
+        list[idx] = incident;
+      }
+    };
+    patchList(state.incidents);
+    if (!state.incidents.some((item) => item.id === incident.id)) {
+      state.incidents.unshift(incident);
+    }
+    patchList(state.historyIncidents);
+  }
+
+  async function loadIncidentDetail(incidentId) {
+    if (!incidentId) return null;
+    const reqSessionVersion = state.sessionVersion;
+    try {
+      const detail = await apiFetch(`/api/incidents/${encodeURIComponent(incidentId)}`);
+      if (isSessionStale(reqSessionVersion)) return null;
+      upsertIncidentInCache(detail);
+      return detail;
+    } catch (err) {
+      if (err.staleSession || isSessionStale(reqSessionVersion)) return null;
+      showToast(`Could not load incident ${incidentId}: ${err.message}`);
+      return null;
+    }
+  }
+
   async function loadIncidents() {
     const reqSessionVersion = state.sessionVersion;
     try {
@@ -607,6 +758,9 @@
       if (isSessionStale(reqSessionVersion)) return;
       state.incidents = data.items || [];
       state.stats = data.stats || null;
+      if (!state.historyFiltersActive) {
+        state.historyIncidents = [...state.incidents];
+      }
 
       if (
         !state.selectedIncidentId ||
@@ -620,12 +774,45 @@
       renderHistory();
       renderAnalytics();
       renderRunbooks();
+      renderRetainSelector();
     } catch (err) {
       if (err.staleSession || isSessionStale(reqSessionVersion)) return;
       showGlobalError(`Unable to load incidents: ${err.message}`);
       els.overviewIncidentList.innerHTML = `<p class="muted">Failed to load incidents: ${escapeHtml(
         err.message
       )}</p>`;
+    }
+  }
+
+  async function loadHistoryIncidents() {
+    const reqSessionVersion = state.sessionVersion;
+    const query = (els.historySearch.value || "").trim();
+    const sevFilter = els.historySeverity.value;
+    const statusFilter = els.historyStatus.value;
+    const stageFilter = els.historyLifecycle.value;
+
+    const params = new URLSearchParams();
+    if (query) params.set("search", query);
+    if (sevFilter) params.set("severity", sevFilter);
+    if (statusFilter) params.set("status", statusFilter);
+    if (stageFilter) params.set("lifecycle_stage", stageFilter);
+
+    const qs = params.toString();
+    state.historyFiltersActive = Boolean(qs);
+    const url = qs ? `/api/incidents?${qs}` : "/api/incidents";
+
+    try {
+      const data = await apiFetch(url);
+      if (isSessionStale(reqSessionVersion)) return;
+      state.historyIncidents = data.items || [];
+      if (data.stats) state.stats = data.stats;
+      if (!qs) {
+        state.incidents = [...state.historyIncidents];
+      }
+      renderHistory();
+    } catch (err) {
+      if (err.staleSession || isSessionStale(reqSessionVersion)) return;
+      showToast(`Unable to filter incidents: ${err.message}`);
     }
   }
 
@@ -710,6 +897,186 @@
     }
   }
 
+  function renderLifecycleStepper(container, incident) {
+    if (!container) return;
+    if (!incident) {
+      container.innerHTML = "";
+      container.hidden = true;
+      return;
+    }
+    container.hidden = false;
+    const currentIdx = LIFECYCLE_STAGES.findIndex((s) => s.key === incident.lifecycle_stage);
+    const stepsHtml = LIFECYCLE_STAGES.map((stage, idx) => {
+      let stateClass = "upcoming";
+      let icon = String(idx + 1);
+      if (idx < currentIdx || (stage.key === "verified" && currentIdx === idx)) {
+        stateClass = "completed";
+        icon = "✓";
+      } else if (idx === currentIdx) {
+        stateClass = "current";
+      }
+      return `
+        <div class="lifecycle-step ${stateClass}">
+          <span class="lifecycle-step-node" aria-hidden="true">${icon}</span>
+          <span class="lifecycle-step-label">${escapeHtml(stage.label)}</span>
+        </div>
+      `;
+    }).join("");
+
+    const verifiedMeta =
+      incident.lifecycle_stage === "verified" && (incident.verified_by || incident.verified_at)
+        ? `<div class="lifecycle-verified-meta">Verified by <strong>${escapeHtml(
+            incident.verified_by || "oncall-sre"
+          )}</strong> · ${escapeHtml(formatUtcShort(incident.verified_at))}</div>`
+        : "";
+
+    container.innerHTML = `
+      <div class="lifecycle-track">${stepsHtml}</div>
+      ${verifiedMeta}
+    `;
+  }
+
+  function renderAiVsEngineerComparisonHtml(incident, investigations, feedbacks, activeAnalysis = null) {
+    if (!incident) {
+      return {
+        badgeText: "Idle",
+        badgeClass: "badge-pending",
+        html: `<p class="muted">Select an incident to compare AI hypotheses with engineer verification.</p>`,
+      };
+    }
+
+    const latestInv = investigations && investigations.length > 0 ? investigations[0] : null;
+    const analysis = activeAnalysis || latestInv?.analysis || null;
+    const sa = analysis?.structured_analysis || null;
+    const topHyp = sa?.root_cause_hypotheses?.[0] || null;
+    const latestVerifiedFb = (feedbacks || []).find((fb) => fb.is_verified) || null;
+    const latestFb = latestVerifiedFb || (feedbacks && feedbacks.length > 0 ? feedbacks[0] : null);
+
+    const aiHypothesisText =
+      topHyp?.hypothesis || latestFb?.original_ai_hypothesis || null;
+    const aiRemediationText = sa?.recommended_remediation?.[0] || null;
+    const aiModeLabel = analysis
+      ? sa?.memory_enabled ?? analysis.hindsight_memory?.status !== "disabled_for_cold_start"
+        ? "Memory-Enabled"
+        : "Cold-Start"
+      : latestInv
+      ? latestInv.use_memory
+        ? "Memory-Enabled"
+        : "Cold-Start"
+      : null;
+
+    let badgeText = "Pending Verification";
+    let badgeClass = "badge-pending";
+    let summaryNote = "AI investigation hypotheses remain unverified until an engineer submits feedback.";
+
+    if (latestFb) {
+      if (latestFb.hypothesis_decision === "accepted") {
+        badgeText = latestFb.is_verified ? "Accepted & Verified" : "Accepted (Unverified)";
+        badgeClass = latestFb.is_verified ? "badge-ok" : "badge-pending";
+        summaryNote = "Engineer confirmed the AI hypothesis aligned with observed production behavior.";
+      } else if (latestFb.hypothesis_decision === "corrected") {
+        badgeText = latestFb.is_verified ? "Corrected & Verified" : "Corrected (Unverified)";
+        badgeClass = "badge-sev2";
+        summaryNote =
+          "Engineer refined/corrected the AI hypothesis; original AI snapshot remains preserved separately.";
+      } else {
+        badgeText = latestFb.is_verified ? "Rejected & Verified" : "Rejected (Unverified)";
+        badgeClass = "badge-error";
+        summaryNote =
+          "Engineer rejected the AI hypothesis and recorded the verified root cause for Hindsight learning.";
+      }
+    } else if (!aiHypothesisText) {
+      badgeText = "No Data Yet";
+      badgeClass = "badge-submitted";
+      summaryNote = "Run an AI analysis or submit engineer verification feedback to compare findings.";
+    }
+
+    const aiColumnHtml = aiHypothesisText
+      ? `
+        <div class="diff-card diff-card-ai">
+          <div class="incident-card-top">
+            <span class="badge badge-pending">AI Hypothesis (Unverified)</span>
+            ${
+              topHyp
+                ? `<span class="badge badge-tag">${topHyp.confidence_pct}% conf</span>`
+                : ""
+            }
+          </div>
+          <p class="mt-xs"><strong>Hypothesis:</strong> ${escapeHtml(aiHypothesisText)}</p>
+          ${
+            aiRemediationText
+              ? `<p class="panel-subtitle mt-xs"><strong>Suggested Remediation:</strong> ${escapeHtml(
+                  aiRemediationText
+                )}</p>`
+              : ""
+          }
+          <p class="panel-subtitle mt-xs">
+            ${sa?.model_used ? `Model: ${escapeHtml(sa.model_used)} · ` : ""}
+            ${aiModeLabel ? `Mode: ${escapeHtml(aiModeLabel)}` : "Snapshot preserved"}
+          </p>
+        </div>
+      `
+      : `
+        <div class="diff-card diff-card-ai">
+          <span class="badge badge-submitted">AI Hypothesis</span>
+          <p class="muted mt-xs">No AI investigation hypothesis recorded yet for this incident.</p>
+        </div>
+      `;
+
+    const engineerColumnHtml = latestFb
+      ? `
+        <div class="diff-card diff-card-human">
+          <div class="incident-card-top">
+            <span class="badge ${latestFb.is_verified ? "badge-verified" : "badge-submitted"}">${
+              latestFb.is_verified ? "Engineer Verified" : "Engineer Draft"
+            }</span>
+            <span class="badge badge-tag">${escapeHtml(latestFb.hypothesis_decision)} · ${escapeHtml(
+              latestFb.resolution_outcome
+            )}</span>
+          </div>
+          <p class="mt-xs"><strong>Verified Root Cause:</strong> ${escapeHtml(
+            latestFb.engineer_verified_root_cause
+          )}</p>
+          <p class="panel-subtitle mt-xs"><strong>Actual Remediation:</strong> ${escapeHtml(
+            latestFb.actual_remediation
+          )}</p>
+          <p class="panel-subtitle mt-xs">By ${escapeHtml(latestFb.verified_by)} · ${escapeHtml(
+            formatUtcShort(latestFb.verification_timestamp)
+          )}</p>
+        </div>
+      `
+      : incident.root_cause_summary
+      ? `
+        <div class="diff-card diff-card-human">
+          <span class="badge badge-verified">Incident Root Cause Record</span>
+          <p class="mt-xs">${escapeHtml(incident.root_cause_summary)}</p>
+          ${
+            incident.resolution_notes
+              ? `<p class="panel-subtitle mt-xs">${escapeHtml(incident.resolution_notes)}</p>`
+              : ""
+          }
+        </div>
+      `
+      : `
+        <div class="diff-card diff-card-human">
+          <span class="badge badge-pending">Engineer Verification</span>
+          <p class="muted mt-xs">Awaiting engineer feedback &amp; verification in the Feedback panel.</p>
+        </div>
+      `;
+
+    return {
+      badgeText,
+      badgeClass,
+      html: `
+        <p class="panel-subtitle">${escapeHtml(summaryNote)}</p>
+        <div class="comparison-grid mt-xs">
+          ${aiColumnHtml}
+          ${engineerColumnHtml}
+        </div>
+      `,
+    };
+  }
+
   function renderAnalyzer() {
     els.analyzerSelect.innerHTML = state.incidents
       .map(
@@ -731,8 +1098,17 @@
       els.analyzerMetricsWrap.hidden = true;
       els.feedbackIncidentStageBadge.className = "badge badge-submitted";
       els.feedbackIncidentStageBadge.textContent = "none";
+      renderLifecycleStepper(els.analyzerLifecycleStepper, null);
+      if (els.analyzerUpdateLifecycleBtn) els.analyzerUpdateLifecycleBtn.disabled = true;
       renderInvestigationReport(null, null);
       renderComparisonView(null);
+      if (els.aiEngineerDiffBadge) {
+        els.aiEngineerDiffBadge.className = "badge badge-pending";
+        els.aiEngineerDiffBadge.textContent = "Idle";
+      }
+      if (els.aiEngineerComparisonBody) {
+        els.aiEngineerComparisonBody.innerHTML = `<p class="muted">No incident selected.</p>`;
+      }
       renderFeedbackHistory(null);
       return;
     }
@@ -760,6 +1136,14 @@
     els.analyzerBlast.textContent = incident.blast_radius;
     els.analyzerLogs.textContent = incident.logs || "No raw logs attached to this incident.";
 
+    renderLifecycleStepper(els.analyzerLifecycleStepper, incident);
+    if (els.analyzerLifecycleSelect) {
+      els.analyzerLifecycleSelect.value = incident.lifecycle_stage;
+    }
+    if (els.analyzerUpdateLifecycleBtn) {
+      els.analyzerUpdateLifecycleBtn.disabled = state.updatingLifecycle;
+    }
+
     els.feedbackIncidentStageBadge.className = `badge ${lifecycleBadgeClass(incident.lifecycle_stage)}`;
     els.feedbackIncidentStageBadge.textContent = incident.lifecycle_stage;
 
@@ -784,6 +1168,21 @@
 
     renderInvestigationReport(incident, activeResult);
     renderComparisonView(modeBucket);
+
+    const diffView = renderAiVsEngineerComparisonHtml(
+      incident,
+      state.investigationsByIncidentId[incident.id] || [],
+      state.feedbackByIncidentId[incident.id] || [],
+      activeResult
+    );
+    if (els.aiEngineerDiffBadge) {
+      els.aiEngineerDiffBadge.className = `badge ${diffView.badgeClass}`;
+      els.aiEngineerDiffBadge.textContent = diffView.badgeText;
+    }
+    if (els.aiEngineerComparisonBody) {
+      els.aiEngineerComparisonBody.innerHTML = diffView.html;
+    }
+
     renderFeedbackHistory(incident.id);
   }
 
@@ -1166,6 +1565,116 @@
     renderComparisonView(state.analysisModesByIncidentId[incidentId] || {});
   }
 
+  function formatRetentionStatusMeta(ret) {
+    const status = ret?.status || "not_eligible";
+    if (status === "retained") {
+      return { label: "retained (Learned)", badgeClass: "badge-ok" };
+    }
+    if (status === "already_retained_idempotent") {
+      return { label: "already_retained_idempotent", badgeClass: "badge-ok" };
+    }
+    if (status === "failed_retryable") {
+      return { label: "failed_retryable", badgeClass: "badge-error" };
+    }
+    return { label: "not_eligible (SQLite Only)", badgeClass: "badge-pending" };
+  }
+
+  function updateRetentionPreview() {
+    if (!els.fbRetentionPreview) return;
+    const isVerified = Boolean(els.fbIsVerified?.checked);
+    const outcome = els.fbOutcome?.value || "successful";
+    const retainToggle = els.fbRetainToHindsight ? Boolean(els.fbRetainToHindsight.checked) : true;
+    const bankName = state.memoryStatus?.bank_id || "configured Hindsight bank";
+
+    if (!retainToggle) {
+      els.fbRetentionPreview.className = "retention-preview preview-muted";
+      els.fbRetentionPreview.innerHTML =
+        "Hindsight retention disabled — feedback will be persisted in SQLite only (<code>not_eligible</code>).";
+      return;
+    }
+    if (isVerified && outcome === "successful") {
+      els.fbRetentionPreview.className = "retention-preview preview-eligible";
+      els.fbRetentionPreview.innerHTML = `Eligible for Hindsight retention — verified successful resolution will be retained in <span class="mono">${escapeHtml(
+        bankName
+      )}</span>.`;
+      return;
+    }
+    els.fbRetentionPreview.className = "retention-preview preview-muted";
+    els.fbRetentionPreview.innerHTML =
+      "SQLite only — Hindsight retains only when <strong>Explicitly Verified</strong> is checked AND <strong>Resolution Outcome</strong> is <strong>Successful</strong>.";
+  }
+
+  function renderFeedbackCard(fb) {
+    const ret = fb.hindsight_retention || {};
+    const retMeta = formatRetentionStatusMeta(ret);
+    const isRetrying = Boolean(state.retryingFeedbackIds[fb.feedback_id]);
+    const evidenceList =
+      fb.supporting_evidence && fb.supporting_evidence.length
+        ? `<ul class="report-list mt-xs">${fb.supporting_evidence
+            .map((e) => `<li>${escapeHtml(e)}</li>`)
+            .join("")}</ul>`
+        : "";
+
+    return `
+      <article class="feedback-card">
+        <div class="incident-card-top">
+          <div class="badge-row">
+            <span class="mono">${escapeHtml(fb.feedback_id)}</span>
+            <span class="badge badge-tag">${escapeHtml(fb.hypothesis_decision)}</span>
+            <span class="badge ${fb.is_verified ? "badge-verified" : "badge-submitted"}">${
+      fb.is_verified ? "Verified" : "Unverified"
+    }</span>
+            <span class="badge badge-tag">${escapeHtml(fb.resolution_outcome)}</span>
+          </div>
+          <div class="badge-row">
+            ${
+              ret.deduplicated
+                ? `<span class="badge badge-tag">Idempotent Replay</span>`
+                : ""
+            }
+            <span class="badge ${retMeta.badgeClass}">Hindsight: ${escapeHtml(retMeta.label)}</span>
+          </div>
+        </div>
+        <p><strong>Verified Root Cause:</strong> ${escapeHtml(fb.engineer_verified_root_cause)}</p>
+        <p><strong>Actual Remediation:</strong> ${escapeHtml(fb.actual_remediation)}</p>
+        ${
+          fb.original_ai_hypothesis
+            ? `<p class="panel-subtitle"><strong>Original AI Hypothesis (Preserved):</strong> ${escapeHtml(
+                fb.original_ai_hypothesis
+              )}</p>`
+            : ""
+        }
+        ${
+          fb.engineer_notes
+            ? `<p class="panel-subtitle"><strong>Engineer Notes:</strong> ${escapeHtml(fb.engineer_notes)}</p>`
+            : ""
+        }
+        ${evidenceList}
+        <p class="panel-subtitle">
+          Learning Applied: <strong>${ret.retained ? "Yes" : "No"}</strong> ·
+          Items: <span class="mono">${ret.items_count ?? 0}</span> ·
+          Bank: <span class="mono">${escapeHtml(ret.bank_id || "—")}</span> ·
+          Doc: <span class="mono">${escapeHtml(ret.document_id || "—")}</span> ·
+          By ${escapeHtml(fb.verified_by)} at ${escapeHtml(formatUtcShort(fb.verification_timestamp))}
+        </p>
+        ${
+          ret.error_detail
+            ? `<p class="panel-subtitle text-error">${escapeHtml(ret.error_detail)}</p>`
+            : ""
+        }
+        ${
+          ret.retryable
+            ? `<div><button class="btn btn-secondary btn-xs" data-retry-feedback="${escapeHtml(
+                fb.feedback_id
+              )}" data-retry-incident="${escapeHtml(fb.incident_id)}" type="button" ${
+                isRetrying ? "disabled" : ""
+              }>${isRetrying ? "Retrying..." : "Retry Hindsight Retention"}</button></div>`
+            : ""
+        }
+      </article>
+    `;
+  }
+
   function renderFeedbackHistory(incidentId) {
     if (!incidentId) {
       els.analyzerFeedbackHistory.innerHTML = `<p class="muted">No incident selected.</p>`;
@@ -1179,59 +1688,7 @@
       return;
     }
 
-    els.analyzerFeedbackHistory.innerHTML = items
-      .map((fb) => {
-        const ret = fb.hindsight_retention;
-        const retClass = ret.retained
-          ? "badge-ok"
-          : ret.status === "failed_retryable"
-          ? "badge-error"
-          : "badge-pending";
-
-        return `
-        <article class="feedback-card">
-          <div class="incident-card-top">
-            <div class="badge-row">
-              <span class="mono">${escapeHtml(fb.feedback_id)}</span>
-              <span class="badge badge-tag">${escapeHtml(fb.hypothesis_decision)}</span>
-              <span class="badge ${fb.is_verified ? "badge-verified" : "badge-submitted"}">${
-          fb.is_verified ? "Verified" : "Unverified"
-        }</span>
-              <span class="badge badge-tag">${escapeHtml(fb.resolution_outcome)}</span>
-            </div>
-            <span class="badge ${retClass}">Hindsight: ${escapeHtml(ret.status)}</span>
-          </div>
-          <p><strong>Verified Root Cause:</strong> ${escapeHtml(fb.engineer_verified_root_cause)}</p>
-          <p><strong>Actual Remediation:</strong> ${escapeHtml(fb.actual_remediation)}</p>
-          ${
-            fb.original_ai_hypothesis
-              ? `<p class="panel-subtitle"><strong>Original AI Hypothesis (Preserved):</strong> ${escapeHtml(
-                  fb.original_ai_hypothesis
-                )}</p>`
-              : ""
-          }
-          <p class="panel-subtitle">
-            Learning Applied: <strong>${ret.retained ? "Yes" : "No"}</strong> ·
-            Bank: <span class="mono">${escapeHtml(ret.bank_id || "—")}</span> ·
-            Doc: <span class="mono">${escapeHtml(ret.document_id || "—")}</span> ·
-            By ${escapeHtml(fb.verified_by)} at ${escapeHtml(formatUtcShort(fb.verification_timestamp))}
-          </p>
-          ${
-            ret.error_detail
-              ? `<p class="panel-subtitle">${escapeHtml(ret.error_detail)}</p>`
-              : ""
-          }
-          ${
-            ret.retryable
-              ? `<div><button class="btn btn-secondary btn-xs" data-retry-feedback="${escapeHtml(
-                  fb.feedback_id
-                )}" type="button">Retry Hindsight Retention</button></div>`
-              : ""
-          }
-        </article>
-      `;
-      })
-      .join("");
+    els.analyzerFeedbackHistory.innerHTML = items.map((fb) => renderFeedbackCard(fb)).join("");
   }
 
   async function handleSubmitFeedback(event) {
@@ -1259,9 +1716,13 @@
         .map((line) => line.trim())
         .filter(Boolean),
       engineer_notes: String(formData.get("engineer_notes") || "").trim() || null,
-      verified_by: String(formData.get("verified_by") || "oncall-sre").trim() || "oncall-sre",
-      is_verified: Boolean(document.getElementById("fb-is-verified").checked),
-      retain_to_hindsight: true,
+      verified_by:
+        state.authSession && state.authSession.token && state.authSession.username
+          ? state.authSession.username
+          : String(formData.get("verified_by") || getAuthenticatedHandle()).trim() ||
+            getAuthenticatedHandle(),
+      is_verified: Boolean(els.fbIsVerified?.checked),
+      retain_to_hindsight: els.fbRetainToHindsight ? Boolean(els.fbRetainToHindsight.checked) : true,
     };
 
     try {
@@ -1272,9 +1733,12 @@
       if (isSessionStale(reqSessionVersion)) return;
 
       els.feedbackForm.reset();
-      document.getElementById("fb-verified-by").value = "oncall-sre";
+      if (els.fbRetainToHindsight) els.fbRetainToHindsight.checked = true;
+      syncAuthenticatedIdentityFields();
+      updateRetentionPreview();
       await Promise.all([
         loadIncidents(),
+        loadIncidentDetail(incidentId),
         loadIncidentFeedback(incidentId),
         loadMemoryStatus(),
         loadAnalytics(),
@@ -1283,6 +1747,9 @@
       if (isSessionStale(reqSessionVersion)) return;
 
       renderAnalyzer();
+      if (state.inspectedHistoryIncidentId === incidentId) {
+        inspectIncidentHistory(incidentId);
+      }
       const retStatus = resp.feedback?.hindsight_retention?.status;
       if (resp.feedback?.hindsight_retention?.deduplicated) {
         showToast(`Feedback already retained (${retStatus})`);
@@ -1310,12 +1777,14 @@
     }
   }
 
-  async function handleRetryRetention(incidentId, feedbackId, buttonEl = null) {
+  async function handleRetryRetention(incidentId, feedbackId) {
+    if (!incidentId || !feedbackId || state.retryingFeedbackIds[feedbackId]) return;
     const reqSessionVersion = state.sessionVersion;
-    if (buttonEl) {
-      buttonEl.disabled = true;
-      buttonEl.textContent = "Retrying...";
-    }
+    state.retryingFeedbackIds[feedbackId] = true;
+    document.querySelectorAll(`[data-retry-feedback="${CSS.escape(feedbackId)}"]`).forEach((btn) => {
+      btn.disabled = true;
+      btn.textContent = "Retrying...";
+    });
     try {
       const resp = await apiFetch(
         `/api/incidents/${encodeURIComponent(incidentId)}/feedback/${encodeURIComponent(
@@ -1326,7 +1795,6 @@
       if (isSessionStale(reqSessionVersion)) return;
       await Promise.all([loadIncidentFeedback(incidentId), loadMemoryStatus(), loadAnalytics()]);
       if (isSessionStale(reqSessionVersion)) return;
-      renderFeedbackHistory(incidentId);
       showToast(
         resp.learning_applied
           ? "Hindsight retention retry succeeded!"
@@ -1340,35 +1808,27 @@
           : `Retry failed: ${err.message}`
       );
     } finally {
-      if (buttonEl) {
-        buttonEl.disabled = false;
-        buttonEl.textContent = "Retry Hindsight Retention";
+      delete state.retryingFeedbackIds[feedbackId];
+      if (!isSessionStale(reqSessionVersion)) {
+        if (state.selectedIncidentId === incidentId) {
+          renderAnalyzer();
+        }
+        if (state.inspectedHistoryIncidentId === incidentId) {
+          renderHistoryInspectorDetails(incidentId);
+        }
       }
     }
   }
 
   function renderHistory() {
-    const query = (els.historySearch.value || "").trim().toLowerCase();
-    const sevFilter = els.historySeverity.value;
-    const statusFilter = els.historyStatus.value;
-    const stageFilter = els.historyLifecycle.value;
+    const records = state.historyFiltersActive ? state.historyIncidents : state.incidents;
+    const totalCount = state.stats?.total ?? state.incidents.length;
 
-    const filtered = state.incidents.filter((inc) => {
-      if (sevFilter && inc.severity !== sevFilter) return false;
-      if (statusFilter && inc.status !== statusFilter) return false;
-      if (stageFilter && inc.lifecycle_stage !== stageFilter) return false;
-      if (query) {
-        const haystack = [inc.id, inc.title, inc.service, inc.symptoms, ...(inc.tags || [])]
-          .join(" ")
-          .toLowerCase();
-        if (!haystack.includes(query)) return false;
-      }
-      return true;
-    });
+    els.historyCount.textContent = `Showing ${records.length} of ${totalCount} persisted incident record(s)${
+      state.historyFiltersActive ? " (filtered via backend)" : ""
+    }`;
 
-    els.historyCount.textContent = `Showing ${filtered.length} of ${state.incidents.length} persisted incident record(s)`;
-
-    if (filtered.length === 0) {
+    if (records.length === 0) {
       els.historyTableBody.innerHTML = `
         <tr>
           <td colspan="7" class="muted">No incidents match the current filters.</td>
@@ -1377,7 +1837,7 @@
       return;
     }
 
-    els.historyTableBody.innerHTML = filtered
+    els.historyTableBody.innerHTML = records
       .map(
         (inc) => `
         <tr>
@@ -1412,21 +1872,33 @@
       .join("");
   }
 
-  async function inspectIncidentHistory(incidentId) {
-    state.inspectedHistoryIncidentId = incidentId;
-    const inc = state.incidents.find((item) => item.id === incidentId);
+  function renderHistoryInspectorDetails(incidentId) {
+    const inc =
+      state.incidents.find((item) => item.id === incidentId) ||
+      state.historyIncidents.find((item) => item.id === incidentId);
     if (!inc) return;
 
     els.historyInspectorPanel.hidden = false;
     els.historyInspectorTitle.textContent = `${inc.id} — ${inc.title}`;
     els.historyInspectorSubtitle.textContent = `Service: ${inc.service} · Status: ${inc.status} · Lifecycle: ${inc.lifecycle_stage}`;
     els.historyLifecycleSelect.value = inc.lifecycle_stage;
-    els.historyAiSnapshots.innerHTML = `<p class="muted">Loading persisted AI snapshots...</p>`;
-    els.historyEngineerRecords.innerHTML = `<p class="muted">Loading engineer feedback records...</p>`;
-
-    await Promise.all([loadIncidentInvestigations(incidentId), loadIncidentFeedback(incidentId)]);
+    renderLifecycleStepper(els.historyLifecycleStepper, inc);
 
     const invs = state.investigationsByIncidentId[incidentId] || [];
+    const feedbacks = state.feedbackByIncidentId[incidentId] || [];
+    if (els.historyAiVsEngineerDiff) {
+      const diffView = renderAiVsEngineerComparisonHtml(inc, invs, feedbacks, null);
+      els.historyAiVsEngineerDiff.innerHTML = `
+        <div class="report-section">
+          <div class="incident-card-top">
+            <h3>AI Hypothesis vs. Engineer Verification Comparison</h3>
+            <span class="badge ${diffView.badgeClass}">${escapeHtml(diffView.badgeText)}</span>
+          </div>
+          ${diffView.html}
+        </div>
+      `;
+    }
+
     if (invs.length === 0) {
       els.historyAiSnapshots.innerHTML = `<p class="muted">No AI investigations persisted for this incident yet.</p>`;
     } else {
@@ -1459,7 +1931,6 @@
         .join("");
     }
 
-    const feedbacks = state.feedbackByIncidentId[incidentId] || [];
     if (feedbacks.length === 0) {
       els.historyEngineerRecords.innerHTML = inc.root_cause_summary
         ? `<div class="verified-box"><strong>Root Cause Summary:</strong><p class="mt-xs">${escapeHtml(
@@ -1467,48 +1938,59 @@
           )}</p><p class="panel-subtitle mt-xs">${escapeHtml(inc.resolution_notes || "")}</p></div>`
         : `<p class="muted">No engineer corrections submitted yet.</p>`;
     } else {
-      els.historyEngineerRecords.innerHTML = feedbacks
-        .map(
-          (fb) => `
-          <div class="feedback-card">
-            <div class="incident-card-top">
-              <div class="badge-row">
-                <span class="mono">${escapeHtml(fb.feedback_id)}</span>
-                <span class="badge badge-tag">${escapeHtml(fb.hypothesis_decision)}</span>
-                <span class="badge ${fb.is_verified ? "badge-verified" : "badge-submitted"}">${
-            fb.is_verified ? "Verified" : "Unverified"
-          }</span>
-              </div>
-              <span class="badge ${
-                fb.hindsight_retention.retained ? "badge-ok" : "badge-pending"
-              }">${escapeHtml(fb.hindsight_retention.status)}</span>
-            </div>
-            <p><strong>Engineer Root Cause:</strong> ${escapeHtml(fb.engineer_verified_root_cause)}</p>
-            <p><strong>Actual Remediation:</strong> ${escapeHtml(fb.actual_remediation)}</p>
-            <p class="panel-subtitle">Outcome: ${escapeHtml(fb.resolution_outcome)} · By ${escapeHtml(
-            fb.verified_by
-          )} (${escapeHtml(formatUtcShort(fb.verification_timestamp))})</p>
-          </div>
-        `
-        )
-        .join("");
+      els.historyEngineerRecords.innerHTML = feedbacks.map((fb) => renderFeedbackCard(fb)).join("");
     }
   }
 
-  async function handleUpdateLifecycle() {
-    const incidentId = state.inspectedHistoryIncidentId;
+  async function inspectIncidentHistory(incidentId) {
     if (!incidentId) return;
     const reqSessionVersion = state.sessionVersion;
-    const nextStage = els.historyLifecycleSelect.value;
+    state.inspectedHistoryIncidentId = incidentId;
+    if (els.historyLifecycleNotes) els.historyLifecycleNotes.value = "";
+    renderHistoryInspectorDetails(incidentId);
+    els.historyAiSnapshots.innerHTML = `<p class="muted">Loading persisted AI snapshots...</p>`;
+    els.historyEngineerRecords.innerHTML = `<p class="muted">Loading engineer feedback records...</p>`;
+
+    await Promise.all([
+      loadIncidentDetail(incidentId),
+      loadIncidentInvestigations(incidentId),
+      loadIncidentFeedback(incidentId),
+    ]);
+    if (isSessionStale(reqSessionVersion)) return;
+
+    renderHistoryInspectorDetails(incidentId);
+  }
+
+  async function handleUpdateLifecycle(incidentId, nextStage, notesInputEl = null, buttonEl = null) {
+    if (!incidentId || !nextStage || state.updatingLifecycle) return;
+    const reqSessionVersion = state.sessionVersion;
+    state.updatingLifecycle = true;
+    const origText = buttonEl ? buttonEl.textContent : "Update Stage";
+    if (buttonEl) {
+      buttonEl.disabled = true;
+      buttonEl.textContent = "Updating...";
+    }
+    const notesVal = notesInputEl ? notesInputEl.value.trim() : "";
     try {
+      const payload = { lifecycle_stage: nextStage };
+      if (notesVal) payload.notes = notesVal;
       await apiFetch(`/api/incidents/${encodeURIComponent(incidentId)}/lifecycle`, {
         method: "PATCH",
-        body: JSON.stringify({ lifecycle_stage: nextStage }),
+        body: JSON.stringify(payload),
       });
       if (isSessionStale(reqSessionVersion)) return;
-      await loadIncidents();
+      if (notesInputEl) notesInputEl.value = "";
+      await Promise.all([
+        loadIncidents(),
+        loadIncidentDetail(incidentId),
+        loadAnalytics(),
+        state.historyFiltersActive ? loadHistoryIncidents() : Promise.resolve(),
+      ]);
       if (isSessionStale(reqSessionVersion)) return;
-      await inspectIncidentHistory(incidentId);
+      if (state.inspectedHistoryIncidentId === incidentId) {
+        renderHistoryInspectorDetails(incidentId);
+      }
+      renderAnalyzer();
       showToast(`Lifecycle updated to '${nextStage}'`);
     } catch (err) {
       if (err.staleSession || isSessionStale(reqSessionVersion)) return;
@@ -1517,6 +1999,12 @@
           ? `Permission restricted: ${err.message}`
           : `Lifecycle update rejected: ${err.message}`
       );
+    } finally {
+      state.updatingLifecycle = false;
+      if (buttonEl) {
+        buttonEl.disabled = false;
+        buttonEl.textContent = origText;
+      }
     }
   }
 
@@ -1553,10 +2041,132 @@
         `
         )
         .join("");
+      updateRetentionPreview();
     } catch (err) {
+      if (err.staleSession || isSessionStale(reqSessionVersion)) return;
       els.memoryStatusBadge.className = "badge badge-error";
       els.memoryStatusBadge.textContent = "unreachable";
       els.memoryNotice.textContent = `Unable to fetch memory status: ${err.message}`;
+    }
+  }
+
+  function renderRetainSelector() {
+    if (!els.retainIncidentSelect) return;
+    const verifiedIncidents = state.incidents.filter((inc) => inc.lifecycle_stage === "verified");
+    const currentVal = els.retainIncidentSelect.value;
+    els.retainIncidentSelect.innerHTML =
+      `<option value="">Select a verified incident...</option>` +
+      verifiedIncidents
+        .map(
+          (inc) =>
+            `<option value="${escapeHtml(inc.id)}">${escapeHtml(inc.id)} · ${escapeHtml(
+              inc.service
+            )} — ${escapeHtml(inc.title)}</option>`
+        )
+        .join("");
+    if (currentVal && verifiedIncidents.some((inc) => inc.id === currentVal)) {
+      els.retainIncidentSelect.value = currentVal;
+    }
+    updateRetainPreview();
+  }
+
+  async function updateRetainPreview() {
+    if (!els.retainPreviewBox || !els.retainIncidentSelect) return;
+    const incidentId = els.retainIncidentSelect.value;
+    if (!incidentId) {
+      els.retainPreviewBox.hidden = true;
+      els.retainPreviewBox.innerHTML = "";
+      return;
+    }
+    const reqSessionVersion = state.sessionVersion;
+    if (!state.feedbackByIncidentId[incidentId]) {
+      await loadIncidentFeedback(incidentId);
+      if (isSessionStale(reqSessionVersion)) return;
+    }
+    const inc = state.incidents.find((item) => item.id === incidentId);
+    const verifiedFb = (state.feedbackByIncidentId[incidentId] || []).find(
+      (fb) => fb.is_verified && fb.resolution_outcome === "successful"
+    );
+    if (!inc || !verifiedFb) {
+      els.retainPreviewBox.hidden = false;
+      els.retainPreviewBox.className = "retention-preview preview-muted";
+      els.retainPreviewBox.innerHTML =
+        "No matching verified successful feedback record found in SQLite for this incident yet.";
+      return;
+    }
+    els.retainPreviewBox.hidden = false;
+    els.retainPreviewBox.className = "retention-preview preview-eligible";
+    els.retainPreviewBox.innerHTML = `
+      <div><strong>Verified Root Cause:</strong> ${escapeHtml(verifiedFb.engineer_verified_root_cause)}</div>
+      <div class="mt-xs"><strong>Verified Resolution:</strong> ${escapeHtml(verifiedFb.actual_remediation)}</div>
+      <div class="panel-subtitle mt-xs">Current Hindsight status: <span class="mono">${escapeHtml(
+        verifiedFb.hindsight_retention?.status || "unknown"
+      )}</span></div>
+    `;
+  }
+
+  async function handleRetainVerifiedMemory(event) {
+    event.preventDefault();
+    if (state.retainingMemory || !els.retainIncidentSelect) return;
+    const incidentId = els.retainIncidentSelect.value;
+    if (!incidentId) return;
+
+    const reqSessionVersion = state.sessionVersion;
+    state.retainingMemory = true;
+    els.retainSubmitBtn.disabled = true;
+    els.retainSubmitBtn.textContent = "Retaining...";
+    els.retainFormResult.innerHTML = "";
+
+    try {
+      if (!state.feedbackByIncidentId[incidentId]) {
+        await loadIncidentFeedback(incidentId);
+        if (isSessionStale(reqSessionVersion)) return;
+      }
+      const inc = state.incidents.find((item) => item.id === incidentId);
+      const verifiedFb = (state.feedbackByIncidentId[incidentId] || []).find(
+        (fb) => fb.is_verified && fb.resolution_outcome === "successful"
+      );
+      if (!inc || !verifiedFb) {
+        throw new Error(
+          "Selected incident requires verified successful engineer feedback in SQLite before retaining."
+        );
+      }
+
+      const res = await apiFetch("/api/memory/retain", {
+        method: "POST",
+        body: JSON.stringify({
+          incident_id: inc.id,
+          service: inc.service,
+          severity: inc.severity,
+          verified_root_cause: verifiedFb.engineer_verified_root_cause,
+          verified_resolution: verifiedFb.actual_remediation,
+          symptoms: inc.symptoms,
+          tags: inc.tags || [],
+        }),
+      });
+      if (isSessionStale(reqSessionVersion)) return;
+
+      await loadMemoryStatus();
+      if (isSessionStale(reqSessionVersion)) return;
+
+      els.retainFormResult.innerHTML = `
+        <div class="verified-box">
+          <strong>Retained in Hindsight Bank <span class="mono">${escapeHtml(res.bank_id)}</span></strong>
+          <p class="panel-subtitle mt-xs">Document: <span class="mono">${escapeHtml(
+            res.document_id || "—"
+          )}</span> · Items: ${res.items_count}</p>
+        </div>
+      `;
+      showToast(`Retained verified resolution for ${inc.id}`);
+    } catch (err) {
+      if (err.staleSession || isSessionStale(reqSessionVersion)) return;
+      els.retainFormResult.innerHTML = `<div class="alert-banner alert-error"><span>Retain failed: ${escapeHtml(
+        err.message
+      )}</span></div>`;
+    } finally {
+      state.retainingMemory = false;
+      els.retainSubmitBtn.disabled = false;
+      els.retainSubmitBtn.textContent = "Retain Verified Resolution";
     }
   }
 
@@ -1641,6 +2251,7 @@
         </div>
       `;
     } catch (err) {
+      if (err.staleSession || isSessionStale(reqSessionVersion)) return;
       els.memoryReflectResults.innerHTML = `<div class="alert-banner alert-error"><span>Reflect failed: ${escapeHtml(
         err.message
       )}</span></div>`;
@@ -1651,7 +2262,8 @@
   }
 
   function persistAuthSession(session, { clearOnNull = true } = {}) {
-    state.sessionVersion += 1;
+    const currentVersion = Number.isInteger(state.sessionVersion) ? state.sessionVersion : 0;
+    state.sessionVersion = currentVersion + 1;
     state.authSession = session;
     try {
       if (session && session.token) {
@@ -1681,15 +2293,23 @@
       els.authOpenBtn.textContent = "Sign In";
       els.authLogoutBtn.hidden = true;
     }
+    syncAuthenticatedIdentityFields();
+    renderRbacBanners();
   }
 
-  function openAuthModal(hintText = null) {
+  function openAuthModal(hintText = null, preferredRole = null) {
     els.authFormError.hidden = true;
     if (els.authModalHint) {
       els.authModalHint.textContent =
         typeof hintText === "string" && hintText
           ? hintText
           : "SRE or Admin authentication is required for verification, Hindsight retention, and runbook creation";
+    }
+    if (els.authUsername && state.authSession?.username) {
+      els.authUsername.value = state.authSession.username;
+    }
+    if (els.authRole && preferredRole) {
+      els.authRole.value = preferredRole;
     }
     els.authPasscode.value = "";
     els.authModal.hidden = false;
@@ -1703,16 +2323,26 @@
   async function verifyAuthSession() {
     renderAuthUi();
     if (!state.authSession || !state.authSession.token) return;
+    const reqSessionVersion = state.sessionVersion;
     try {
       const me = await apiFetch("/api/auth/me", { silentAuthCheck: true });
+      if (isSessionStale(reqSessionVersion)) return;
       state.authSession = {
         ...state.authSession,
         username: me.username,
         role: me.role,
       };
+      try {
+        window.sessionStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(state.authSession));
+      } catch (_) {
+        // Ignore storage error
+      }
       renderAuthUi();
-    } catch (_) {
-      persistAuthSession(null);
+    } catch (err) {
+      if (err.staleSession || isSessionStale(reqSessionVersion)) return;
+      if (err.status === 401) {
+        persistAuthSession(null);
+      }
     }
   }
 
@@ -1883,8 +2513,14 @@
 
   async function loadRunbooks() {
     const reqSessionVersion = state.sessionVersion;
+    const params = new URLSearchParams();
+    const serviceFilter = (els.runbooksFilterService?.value || "").trim();
+    const categoryFilter = els.runbooksFilterCategory?.value || "";
+    if (serviceFilter) params.set("service", serviceFilter);
+    if (categoryFilter) params.set("category", categoryFilter);
+    const qs = params.toString();
     try {
-      const resp = await apiFetch("/api/runbooks");
+      const resp = await apiFetch(qs ? `/api/runbooks?${qs}` : "/api/runbooks");
       if (isSessionStale(reqSessionVersion)) return;
       state.runbooks = resp.items || [];
       renderRunbooks();
@@ -2120,7 +2756,11 @@
       service: serviceInput,
       environment: envInput,
       severity: String(formData.get("severity") || "SEV-2"),
-      reporter: String(formData.get("reporter") || "oncall-sre").trim() || "oncall-sre",
+      reporter:
+        state.authSession && state.authSession.token && state.authSession.username
+          ? state.authSession.username
+          : String(formData.get("reporter") || getAuthenticatedHandle()).trim() ||
+            getAuthenticatedHandle(),
       blast_radius:
         String(formData.get("blast_radius") || "").trim() || "Pending impact assessment",
       symptoms: symptomsInput,
@@ -2138,6 +2778,7 @@
       });
       if (isSessionStale(reqSessionVersion)) return;
       els.incidentForm.reset();
+      syncAuthenticatedIdentityFields();
       closeModal();
       await loadIncidents();
       if (isSessionStale(reqSessionVersion)) return;
@@ -2157,21 +2798,35 @@
   }
 
   async function refreshAll() {
+    await verifyAuthSession();
+    const reqSessionVersion = state.sessionVersion;
     await Promise.all([
-      verifyAuthSession(),
       loadHealth(),
       loadIncidents(),
       loadMemoryStatus(),
       loadAnalytics(),
       loadRunbooks(),
+      state.historyFiltersActive ? loadHistoryIncidents() : Promise.resolve(),
     ]);
+    if (isSessionStale(reqSessionVersion)) return;
     if (state.selectedIncidentId) {
       await Promise.all([
+        loadIncidentDetail(state.selectedIncidentId),
         loadIncidentInvestigations(state.selectedIncidentId),
         loadIncidentFeedback(state.selectedIncidentId),
       ]);
-      renderAnalyzer();
+      if (!isSessionStale(reqSessionVersion)) {
+        renderAnalyzer();
+      }
     }
+  }
+
+  function debounce(fn, delayMs) {
+    let timer = null;
+    return (...args) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delayMs);
+    };
   }
 
   function bindEvents() {
@@ -2255,15 +2910,35 @@
         runIncidentAnalysis(state.selectedIncidentId, retryAnalyzeBtn.dataset.retryAnalyze === "memory");
         return;
       }
+      const openAuthBtn = event.target.closest("[data-open-auth-modal]");
+      if (openAuthBtn) {
+        openAuthModal(null, openAuthBtn.dataset.openAuthModal || "sre");
+        return;
+      }
       const retryBtn = event.target.closest("[data-retry-feedback]");
-      if (retryBtn && state.selectedIncidentId) {
-        handleRetryRetention(state.selectedIncidentId, retryBtn.dataset.retryFeedback, retryBtn);
+      if (retryBtn) {
+        const incId = retryBtn.dataset.retryIncident || state.selectedIncidentId;
+        if (incId) {
+          handleRetryRetention(incId, retryBtn.dataset.retryFeedback);
+        }
       }
     });
 
     els.analyzerSelect.addEventListener("change", (event) => {
       selectIncidentInAnalyzer(event.target.value, null);
     });
+    if (els.analyzerUpdateLifecycleBtn) {
+      els.analyzerUpdateLifecycleBtn.addEventListener("click", () => {
+        if (state.selectedIncidentId && els.analyzerLifecycleSelect) {
+          handleUpdateLifecycle(
+            state.selectedIncidentId,
+            els.analyzerLifecycleSelect.value,
+            els.analyzerLifecycleNotes,
+            els.analyzerUpdateLifecycleBtn
+          );
+        }
+      });
+    }
 
     els.runMemoryAnalysisBtn.addEventListener("click", () => {
       runIncidentAnalysis(state.selectedIncidentId, true);
@@ -2276,12 +2951,36 @@
     });
 
     els.feedbackForm.addEventListener("submit", handleSubmitFeedback);
+    if (els.fbIsVerified) els.fbIsVerified.addEventListener("change", updateRetentionPreview);
+    if (els.fbOutcome) els.fbOutcome.addEventListener("change", updateRetentionPreview);
+    if (els.fbRetainToHindsight) {
+      els.fbRetainToHindsight.addEventListener("change", updateRetentionPreview);
+    }
 
-    els.historySearch.addEventListener("input", renderHistory);
-    els.historySeverity.addEventListener("change", renderHistory);
-    els.historyStatus.addEventListener("change", renderHistory);
-    els.historyLifecycle.addEventListener("change", renderHistory);
-    els.historyUpdateLifecycleBtn.addEventListener("click", handleUpdateLifecycle);
+    const debouncedHistoryFilter = debounce(loadHistoryIncidents, 250);
+    els.historySearch.addEventListener("input", debouncedHistoryFilter);
+    els.historySeverity.addEventListener("change", loadHistoryIncidents);
+    els.historyStatus.addEventListener("change", loadHistoryIncidents);
+    els.historyLifecycle.addEventListener("change", loadHistoryIncidents);
+    if (els.historyClearFiltersBtn) {
+      els.historyClearFiltersBtn.addEventListener("click", () => {
+        els.historySearch.value = "";
+        els.historySeverity.value = "";
+        els.historyStatus.value = "";
+        els.historyLifecycle.value = "";
+        loadHistoryIncidents();
+      });
+    }
+    els.historyUpdateLifecycleBtn.addEventListener("click", () => {
+      if (state.inspectedHistoryIncidentId) {
+        handleUpdateLifecycle(
+          state.inspectedHistoryIncidentId,
+          els.historyLifecycleSelect.value,
+          els.historyLifecycleNotes,
+          els.historyUpdateLifecycleBtn
+        );
+      }
+    });
     els.historyOpenAnalyzerBtn.addEventListener("click", () => {
       if (state.inspectedHistoryIncidentId) {
         selectIncidentInAnalyzer(state.inspectedHistoryIncidentId, null);
@@ -2294,6 +2993,27 @@
     });
     els.memoryRecallForm.addEventListener("submit", handleMemoryRecall);
     els.memoryReflectForm.addEventListener("submit", handleMemoryReflect);
+    if (els.retainIncidentSelect) {
+      els.retainIncidentSelect.addEventListener("change", updateRetainPreview);
+    }
+    if (els.memoryRetainForm) {
+      els.memoryRetainForm.addEventListener("submit", handleRetainVerifiedMemory);
+    }
+
+    const debouncedRunbookFilter = debounce(loadRunbooks, 250);
+    if (els.runbooksFilterService) {
+      els.runbooksFilterService.addEventListener("input", debouncedRunbookFilter);
+    }
+    if (els.runbooksFilterCategory) {
+      els.runbooksFilterCategory.addEventListener("change", loadRunbooks);
+    }
+    if (els.runbooksClearFiltersBtn) {
+      els.runbooksClearFiltersBtn.addEventListener("click", () => {
+        if (els.runbooksFilterService) els.runbooksFilterService.value = "";
+        if (els.runbooksFilterCategory) els.runbooksFilterCategory.value = "";
+        loadRunbooks();
+      });
+    }
 
     els.fillSampleLogBtn.addEventListener("click", fillSampleIncident);
     els.incidentForm.addEventListener("submit", handleSubmitIncident);
@@ -2301,6 +3021,7 @@
 
   async function init() {
     els.apiBaseInput.value = state.apiBaseUrl;
+    updateRetentionPreview();
     bindEvents();
     await refreshAll();
   }

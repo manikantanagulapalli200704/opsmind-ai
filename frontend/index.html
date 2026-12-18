@@ -246,6 +246,28 @@
                   </div>
                 </div>
 
+                <div id="analyzer-lifecycle-stepper" class="lifecycle-stepper" aria-label="Incident lifecycle progress"></div>
+
+                <div id="analyzer-lifecycle-bar" class="lifecycle-action-bar">
+                  <select id="analyzer-lifecycle-select" class="input input-xs" aria-label="Update lifecycle stage">
+                    <option value="submitted">submitted</option>
+                    <option value="analyzed">analyzed</option>
+                    <option value="under_investigation">under_investigation</option>
+                    <option value="resolved">resolved</option>
+                    <option value="verified">verified</option>
+                  </select>
+                  <input
+                    id="analyzer-lifecycle-notes"
+                    class="input input-xs"
+                    type="text"
+                    maxlength="1000"
+                    placeholder="Stage transition notes (optional)..."
+                  />
+                  <button id="analyzer-update-lifecycle-btn" class="btn btn-secondary btn-xs" type="button">
+                    Update Stage
+                  </button>
+                </div>
+
                 <div class="detail-block">
                   <h3>Observed Symptoms</h3>
                   <p id="analyzer-symptoms" class="detail-text"></p>
@@ -282,6 +304,11 @@
                     </p>
                   </div>
                   <span id="feedback-incident-stage-badge" class="badge badge-tag">—</span>
+                </div>
+
+                <div id="feedback-rbac-banner" class="alert-banner alert-warning mb-sm" hidden>
+                  <span id="feedback-rbac-text">SRE or Admin sign-in is required to submit verification feedback.</span>
+                  <button class="btn btn-secondary btn-xs" type="button" data-open-auth-modal="sre">Sign In as SRE</button>
                 </div>
 
                 <form id="feedback-form" class="stack-form">
@@ -356,18 +383,35 @@
 
                   <div class="form-grid-2">
                     <div class="form-field">
-                      <label for="fb-verified-by" class="field-label">Verified By</label>
-                      <input id="fb-verified-by" name="verified_by" class="input" type="text" value="oncall-sre" />
+                      <div class="label-with-action">
+                        <label for="fb-verified-by" class="field-label">Verified By</label>
+                        <span id="fb-identity-badge" class="badge badge-tag">Guest default</span>
+                      </div>
+                      <input id="fb-verified-by" name="verified_by" class="input" type="text" value="oncall-sre" minlength="2" maxlength="80" />
                     </div>
                     <div class="form-field checkbox-wrap">
                       <label class="checkbox-label">
                         <input id="fb-is-verified" name="is_verified" type="checkbox" />
                         <span>
                           <strong>Explicitly Verified</strong>
-                          <small class="muted">Only verified + successful resolutions are retained in Hindsight</small>
+                          <small class="muted">Confirms root cause &amp; remediation are verified by an engineer</small>
                         </span>
                       </label>
                     </div>
+                  </div>
+
+                  <div class="form-field">
+                    <label class="checkbox-label">
+                      <input id="fb-retain-to-hindsight" name="retain_to_hindsight" type="checkbox" checked />
+                      <span>
+                        <strong>Retain to Hindsight Memory</strong>
+                        <small class="muted">Teach future incident analyses when Explicitly Verified + Outcome is Successful</small>
+                      </span>
+                    </label>
+                  </div>
+
+                  <div id="fb-retention-preview" class="retention-preview">
+                    SQLite only — check <strong>Explicitly Verified</strong> with <strong>Successful</strong> outcome to retain in Hindsight.
                   </div>
 
                   <div id="feedback-form-error" class="form-error" hidden></div>
@@ -431,6 +475,22 @@
                   </p>
                 </div>
               </section>
+
+              <!-- AI Hypothesis vs Engineer Verification Comparison -->
+              <section id="ai-engineer-comparison-panel" class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>AI Hypothesis vs. Engineer Verification</h2>
+                    <p class="panel-subtitle">Compare unverified AI findings against engineer-verified ground truth</p>
+                  </div>
+                  <span id="ai-engineer-diff-badge" class="badge badge-pending">Pending</span>
+                </div>
+                <div id="ai-engineer-comparison-body" class="stack-list">
+                  <p class="muted">
+                    Select an incident with AI analysis or engineer feedback to compare AI hypotheses with verified resolution records.
+                  </p>
+                </div>
+              </section>
             </aside>
           </div>
         </section>
@@ -477,6 +537,11 @@
                 <option value="verified">Verified</option>
               </select>
             </div>
+            <div class="filter-group filter-action-wrap">
+              <button id="history-clear-filters-btn" class="btn btn-secondary btn-sm" type="button">
+                Clear Filters
+              </button>
+            </div>
           </div>
 
           <section class="panel">
@@ -520,6 +585,13 @@
                   <option value="resolved">resolved</option>
                   <option value="verified">verified</option>
                 </select>
+                <input
+                  id="history-lifecycle-notes"
+                  class="input input-xs"
+                  type="text"
+                  maxlength="1000"
+                  placeholder="Lifecycle notes (optional)"
+                />
                 <button id="history-update-lifecycle-btn" class="btn btn-secondary btn-xs" type="button">
                   Update Stage
                 </button>
@@ -528,6 +600,9 @@
                 </button>
               </div>
             </div>
+
+            <div id="history-lifecycle-stepper" class="lifecycle-stepper mb-md" aria-label="Incident lifecycle progress"></div>
+            <div id="history-ai-vs-engineer-diff" class="mb-md"></div>
 
             <div class="history-split-grid">
               <div>
@@ -663,6 +738,42 @@
               </div>
             </section>
           </div>
+
+          <!-- Verified Memory Retain (POST /api/memory/retain) -->
+          <section id="memory-retain-panel" class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Retain Verified Resolution</h2>
+                <p class="panel-subtitle">
+                  Sync an engineer-verified incident resolution via <code>POST /api/memory/retain</code> (anti-bypass verified records only)
+                </p>
+              </div>
+              <span class="badge badge-ok">Verified Records Only</span>
+            </div>
+
+            <div id="retain-rbac-banner" class="alert-banner alert-warning mb-sm" hidden>
+              <span>SRE or Admin sign-in is required to retain verified resolutions into Hindsight.</span>
+              <button class="btn btn-secondary btn-xs" type="button" data-open-auth-modal="sre">Sign In as SRE</button>
+            </div>
+
+            <form id="memory-retain-form" class="stack-form">
+              <div class="form-grid-2">
+                <div class="form-field">
+                  <label for="retain-incident-select" class="field-label">Verified Incident *</label>
+                  <select id="retain-incident-select" class="input" required>
+                    <option value="">Select a verified incident...</option>
+                  </select>
+                </div>
+                <div class="form-field align-end">
+                  <button id="retain-submit-btn" class="btn btn-primary full-width" type="submit">
+                    Retain Verified Resolution
+                  </button>
+                </div>
+              </div>
+              <div id="retain-preview-box" class="retention-preview" hidden></div>
+              <div id="retain-form-result" class="stack-list"></div>
+            </form>
+          </section>
         </section>
 
         <!-- SECTION 5: ANALYTICS -->
@@ -788,6 +899,10 @@
                   </p>
                 </div>
               </div>
+              <div id="runbook-rbac-banner" class="alert-banner alert-warning mb-sm" hidden>
+                <span>SRE or Admin sign-in is required to create advisory runbooks.</span>
+                <button class="btn btn-secondary btn-xs" type="button" data-open-auth-modal="sre">Sign In as SRE</button>
+              </div>
               <form id="runbook-create-form" class="stack-form">
                 <div class="form-field">
                   <label for="runbook-incident-select" class="field-label">Verified Incident *</label>
@@ -850,6 +965,27 @@
                 <button id="refresh-runbooks-btn" class="btn btn-secondary btn-sm" type="button">
                   ↻ Refresh
                 </button>
+              </div>
+              <div class="filters-bar runbook-filters-bar mb-sm">
+                <div class="filter-group grow">
+                  <label for="runbooks-filter-service" class="field-label">Filter Service</label>
+                  <input id="runbooks-filter-service" class="input input-xs" type="search" placeholder="e.g., checkout-service" />
+                </div>
+                <div class="filter-group">
+                  <label for="runbooks-filter-category" class="field-label">Category</label>
+                  <select id="runbooks-filter-category" class="input input-xs">
+                    <option value="">All Categories</option>
+                    <option value="application">application</option>
+                    <option value="kubernetes">kubernetes</option>
+                    <option value="database">database</option>
+                    <option value="caching">caching</option>
+                    <option value="networking">networking</option>
+                    <option value="messaging">messaging</option>
+                  </select>
+                </div>
+                <div class="filter-group filter-action-wrap">
+                  <button id="runbooks-clear-filters-btn" class="btn btn-ghost btn-xs" type="button">Clear</button>
+                </div>
               </div>
               <div id="runbooks-list" class="stack-list">
                 <p class="muted">No advisory runbooks persisted yet.</p>
@@ -933,13 +1069,18 @@
 
         <div class="form-grid-2">
           <div class="form-field">
-            <label for="inc-reporter" class="field-label">Reporter</label>
+            <div class="label-with-action">
+              <label for="inc-reporter" class="field-label">Reporter</label>
+              <span id="inc-reporter-badge" class="badge badge-tag">Guest default</span>
+            </div>
             <input
               id="inc-reporter"
               name="reporter"
               class="input"
               type="text"
               value="oncall-sre"
+              minlength="2"
+              maxlength="80"
             />
           </div>
           <div class="form-field">
