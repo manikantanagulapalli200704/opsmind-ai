@@ -2,9 +2,10 @@ name: OpsMind AI Verification CI
 
 on:
   push:
-    branches: ["main", "develop"]
+    branches: ["main", "develop", "frontend-stabilization"]
   pull_request:
     branches: ["main"]
+  workflow_dispatch:
 
 jobs:
   deterministic-backend-and-security:
@@ -28,8 +29,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Phase 4-9 deterministic verification & security suites
+      - name: Run Phase 4-15 deterministic verification & security suites
         run: |
+          python tests/test_phase15_hardening.py
           python tests/test_phase9_public_security.py
           python tests/test_phase8_deterministic.py
           python tests/test_phase7_security_and_apis.py
@@ -66,6 +68,10 @@ jobs:
             if curl -sf http://127.0.0.1:8000/api/health; then break; fi
             sleep 1
           done
+          curl -sf http://127.0.0.1:8000/api/health
+          curl -sf http://127.0.0.1:8000/ | grep -q "OpsMind AI"
+          curl -sf -o /dev/null http://127.0.0.1:8000/static/css/styles.css
+          curl -sf -o /dev/null http://127.0.0.1:8000/static/js/app.js
           curl -sf -X POST http://127.0.0.1:8000/api/incidents \
             -H "Content-Type: application/json" \
             -d '{"title":"CI Volume Persistence Test","service":"ci-api","severity":"SEV-2","symptoms":"Verifying SQLite volume across container replacement.","logs":"INFO test log"}' \
